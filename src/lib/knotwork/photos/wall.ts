@@ -39,3 +39,5 @@ export function remember(shown: readonly string[], id: string, feed: readonly st
 export type WallPhoto = { id: string; src: string; by: string; caption: string };
 export const WALL_POLL_MS = 5_000;
 export const WALL_SLIDE_MS = 6_000;
+/** With the viewer's "reduce motion" setting on, the wall still rotates (a projector at a party) but slowly (PRD DUX-7, D-206). */
+export const WALL_SLIDE_CALM_MS = 20_000;

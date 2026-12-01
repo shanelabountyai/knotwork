@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { showDay, type Day } from '../days';
 import { usd } from '../money';
 import { hhmm } from './scope';
+import { counted } from '../words';
 
 export const VENDOR_CATEGORIES = ['venue', 'caterer', 'photographer', 'dj', 'florist', 'officiant', 'baker', 'attire', 'transport', 'planner', 'other'] as const;
 export type VendorCategory = (typeof VENDOR_CATEGORIES)[number];
@@ -65,7 +66,7 @@ export function renderBrief(i: BriefInput): { body: string; inputsHash: string }
     if (!g) L.push('- Confirmed headcount, meal counts, dietary and accessibility rollups: arrive with the guest engine (Phase 2).', '');
     else {
       const list = (o: Record<string, number>) => Object.keys(o).sort().map((k) => `${k.replaceAll('_', ' ')} ${o[k]}`).join(', ') || 'none';
-      L.push(`- Confirmed so far: ${g.attending} attending (${g.adults} adults, ${g.kids} children, ${g.infants} infants)`);
+      L.push(`- Confirmed so far: ${g.attending} attending (${counted(g.adults, 'adult', 'adults')}, ${counted(g.kids, 'child', 'children')}, ${counted(g.infants, 'infant', 'infants')})`);
       L.push(`- Meals: ${g.catererMeals} (${g.adults} adult, ${g.kids} kids, ${g.vendorMeals} vendor)`, `- Adult meal choices: ${list(g.meals)}`, `- Dietary: ${list(g.dietary)}`, `- Access: ${list(g.accessibility)}`, '');
     }
   }

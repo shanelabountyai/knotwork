@@ -29,7 +29,7 @@ export default async function Rsvp({ params, searchParams }: { params: Promise<{
   return (
     <main className="guest">
       <GuestHead title={view.wedding.title}><p className="kw-when">{view.wedding.dateText}</p></GuestHead>
-      <p>Dear {view.householdName}, please reply by <strong>{view.rsvpByText}</strong>.</p>
+      <p>{view.householdName}, please reply by <strong>{view.rsvpByText}</strong>.</p>
       {/* The message takes focus when the page loads after a reply: a live region that is already in the page at load is often not announced. */}
       {q.done && !problem && <p role="status" tabIndex={-1} autoFocus>{NOTE.thanks}</p>}
       {problem && <p role="alert" tabIndex={-1} autoFocus>{problem} Nothing was saved; please fill the form in again.</p>}

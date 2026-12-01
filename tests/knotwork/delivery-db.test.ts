@@ -293,7 +293,7 @@ describe('what each provider would receive (fetch stubbed, fake keys)', () => {
     expect({ ...linda, headers: redact(linda.headers), body: JSON.parse(linda.body) }).toEqual({
       url: 'https://api.resend.com/emails', method: 'POST',
       headers: { authorization: 'Bearer [redacted]', 'content-type': 'application/json' },
-      body: { from: KEYS.EMAIL_FROM, to: 'linda@lindqvist.example', subject: 'Please reply: Juniper & Rowan', text: expect.stringMatching(/^Dear The Lindqvists,\n\n[\s\S]+\nTo stop these reminders: http:\/\/localhost:8400\/r\/[\w-]{43}\/stop$/) },
+      body: { from: KEYS.EMAIL_FROM, to: 'linda@lindqvist.example', subject: 'Please reply: Juniper & Rowan', text: expect.stringMatching(/^The Lindqvists,\n\n[\s\S]+\nTo stop these reminders: http:\/\/localhost:8400\/r\/[\w-]{43}\/stop$/) },
     });
     expect(linda.headers.authorization).toBe(`Bearer ${KEYS.RESEND_API_KEY}`); // the real header carries the key; the assertion above does not print it
     const text = sms[0]!;

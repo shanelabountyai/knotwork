@@ -16,12 +16,12 @@ type Docs = Awaited<ReturnType<typeof documentsView>>;
 export const DUE_TEXT = { overdue: 'overdue', today: 'due today', soon: 'due soon', later: 'coming up' } as const;
 const days = (n: number) => (n === 1 ? '1 day' : `${n} days`);
 
-export function LifeHome({ slug, v, life, docs, waiting }: { slug: string; v: View; life: Life; docs: Docs | null; waiting: number }) {
+export function LifeHome({ slug, v, life, docs }: { slug: string; v: View; life: Life; docs: Docs | null }) {
   const base = `/o/${slug}/wedding`;
   const { anniversary: a, household, thanks, nameChange, albums } = life;
   return (
     <main>
-      <WeddingNav who={v.who} slug={slug} counts={{ approvals: waiting, flags: 0 }} life />
+      <WeddingNav who={v.who} nav={v.nav} slug={slug} life />
       <header className="kw-hero">
         <div>
           <span className="kw-eyebrow">Life-admin mode</span>

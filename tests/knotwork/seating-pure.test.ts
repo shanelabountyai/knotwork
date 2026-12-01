@@ -132,7 +132,7 @@ describe('generate: reproducible, and within its time budget', () => {
 
 describe('the dashboard and vendor-link arithmetic', () => {
   it('"on track" is done or open with time; late and impossible are not; rounded down', () => {
-    expect(taskFigures(['done', 'ok', 'ok', 'late', 'impossible', 'ok'])).toEqual({ total: 6, done: 1, onTrack: 3, late: 1, impossible: 1, onTrackPct: 66 });
+    expect(taskFigures(['done', 'ok', 'ok', 'late', 'impossible', 'ok'])).toEqual({ total: 6, done: 1, onTrack: 3, late: 1, impossible: 1, onTrackPct: 66, onTrackOf: 4, open: 5 });
     expect(taskFigures([])).toMatchObject({ onTrackPct: 100 });
     expect(taskFigures([...Array(199).fill('ok'), 'late'])).toMatchObject({ onTrackPct: 99 }); // never shows 100% with one overdue
     expect(percentOf(5, 0)).toBeNull();
