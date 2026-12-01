@@ -1,3 +1,4 @@
+import { showTime } from '@/lib/knotwork/days';
 import { inOrg, requireOrg } from '@/core/authz/guards';
 import { ActionForm } from '@/core/ui/action-form';
 import { PAYLOAD } from '@/lib/knotwork/consent/execute';
@@ -11,7 +12,8 @@ import { designatedSentence, MovePreviewView, NoWedding, WeddingNav } from '../b
 import { nameOf, partnerName, view } from '../view';
 
 export const metadata = { title: 'Approvals' };
-const when = (d: Date) => `${d.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+// DUX-5 (D-204): times in the wedding's time zone, as people read them.
+const whenIn = (timeZone: string) => (d: Date) => showTime(d, timeZone);
 
 // PRD P0-2: the two-key requests. A request shows here until the OTHER partner approves or declines it, its
 // proposer withdraws it, or it expires. Approving runs the action in the same transaction.
@@ -31,6 +33,7 @@ export default async function Approvals({ params, searchParams }: { params: Prom
   });
   if (!data) return <NoWedding slug={ctx.slug} />;
   const { v, requests, previews } = data;
+  const when = whenIn(v.wedding.timeZone);
   const pending = requests.filter((r) => r.status === 'pending');
   const [forMe, mine] = [pending.filter((r) => r.proposerId !== ctx.userId), pending.filter((r) => r.proposerId === ctx.userId)];
   const decided = requests.filter((r) => r.status !== 'pending');
@@ -44,7 +47,7 @@ export default async function Approvals({ params, searchParams }: { params: Prom
 
   return (
     <main>
-      <WeddingNav who={v.who} slug={ctx.slug} life={v.wedding.mode === 'life'} counts={{ approvals: forMe.length, flags: 0 }} />
+      <WeddingNav who={v.who} nav={v.nav} slug={ctx.slug} life={v.wedding.mode === 'life'} />
       <h1>Approvals</h1>
       <p className="kw-lede">{designatedSentence(usd(w.spendThresholdCents))} Nothing happens until the second key turns; approving does it in the same step.</p>
       {v.partners.length < 2 && (

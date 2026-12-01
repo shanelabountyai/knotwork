@@ -49,7 +49,7 @@ describe('the figures', () => {
     const before = await snapshot();
     const html = await dashboard();
     expect(await snapshot()).toBe(before);
-    expect(html).toContain(`Tasks</a>: ${f.onTrackPct}% on track`);
+    expect(html).toContain(`Tasks</a>: ${f.onTrackOf} of ${f.total} on track (${f.onTrackPct}%)`); // DUX-8: the count first
     expect(html).toContain(`${f.total} tasks: ${f.done} done, ${f.onTrack} open and on track, 2 overdue,`);
     expect(html).toContain('<li>Book the brass band: due '); // the shared overdue task by name
     expect(html).toContain('$230.00 spent of $10,900.00 (2%)'); // the private line is in both totals
@@ -83,7 +83,7 @@ describe('secrecy and grants', () => {
     expect(html).toContain('The totals include 2 private lines.'); // Juniper's category and its spend
     expect(html).toContain('Approvals</a>: 1 waiting for you');
     // The task figures are identical for both partners: masking changes labels, never counts.
-    const pct = (h: string) => /(\d+)% on track/.exec(h)![1];
+    const pct = (h: string) => /(\d+ of \d+ on track \(\d+)%\)/.exec(h)![1];
     expect(pct(html)).toBe(pct(mine));
   });
 

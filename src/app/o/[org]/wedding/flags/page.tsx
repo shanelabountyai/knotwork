@@ -1,3 +1,4 @@
+import { showTime } from '@/lib/knotwork/days';
 import Link from 'next/link';
 import { requireOrg } from '@/core/authz/guards';
 import { ActionForm } from '@/core/ui/action-form';
@@ -9,7 +10,8 @@ import { HiddenText, NoWedding, WeddingNav } from '../bits';
 import { nameOf, view } from '../view';
 
 export const metadata = { title: 'Re-confirmations' };
-const when = (d: Date) => `${d.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+// DUX-5 (D-204): times in the wedding's time zone, as people read them.
+const whenIn = (timeZone: string) => (d: Date) => showTime(d, timeZone);
 
 // PRD P0-2 (bride review #4): a change touching a booked vendor's scope keeps them flagged until someone marks the
 // vendor re-confirmed. P1-1: flags come through secrecy/views.ts (a flag is raised only on a booked vendor, which is
@@ -19,13 +21,14 @@ export default async function Flags({ params }: { params: Promise<{ org: string 
   const data = await view(ctx, 'vendors.view', async (tx, v) => ({ all: await flagsView(tx, ctx, v) }));
   if (!data) return <NoWedding slug={ctx.slug} />;
   const { v, all } = data;
+  const when = whenIn(v.wedding.timeZone);
   const hidden = all.flatMap((f) => (f.hidden ? [f] : []));
   const flags = all.flatMap((f) => (f.hidden ? [] : [f.row]));
   const [open, done] = [flags.filter((f) => !f.ackAt), flags.filter((f) => f.ackAt)];
   const canEdit = allows(v.who, 'vendors.edit');
   return (
     <main>
-      <WeddingNav who={v.who} slug={ctx.slug} mode={v.wedding.mode} counts={{ approvals: 0, flags: open.length }} />
+      <WeddingNav who={v.who} nav={v.nav} slug={ctx.slug} mode={v.wedding.mode} />
       <h1>Re-confirmations</h1>
       <section aria-label="Needs re-confirmation">
         <h2>Needs re-confirmation</h2>

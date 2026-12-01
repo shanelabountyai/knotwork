@@ -24,7 +24,7 @@ export default async function MoveDate({ params, searchParams }: { params: Promi
   const { v, move, waiting } = data;
   return (
     <main>
-      <WeddingNav who={v.who} slug={ctx.slug} mode={v.wedding.mode} />
+      <WeddingNav who={v.who} nav={v.nav} slug={ctx.slug} mode={v.wedding.mode} />
       <h1>Move the date</h1>
       <p className="kw-lede">The wedding is on <strong>{showDay(v.date)}</strong>. Pick a new date to see what it does to the plan. Nothing changes until your partner approves.</p>
       {waiting && <p role="status">Already waiting for your partner: {waiting.summary}.</p>}

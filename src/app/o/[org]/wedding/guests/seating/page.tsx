@@ -45,7 +45,7 @@ export default async function Seating({ params, searchParams }: { params: Promis
 
   return (
     <main>
-      <WeddingNav who={v.who} slug={ctx.slug} mode={v.wedding.mode} />
+      <WeddingNav who={v.who} nav={v.nav} slug={ctx.slug} mode={v.wedding.mode} />
       <h1>Seating</h1>
       <p aria-label="Seating summary" className="kw-lede">
         {Object.keys(s.seats).length} of {s.guests.length} guests seated at {s.tables.length} {s.tables.length === 1 ? 'table' : 'tables'} ({seatsTotal} seats).{' '}

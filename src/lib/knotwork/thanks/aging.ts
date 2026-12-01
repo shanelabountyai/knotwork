@@ -7,6 +7,7 @@
 // Nothing here carries an amount: an obligation is who gave and what, never how much (P0-5).
 // tools/thanks_oracle.py recomputes fixtures/thanks/ without sharing any of this code.
 import { diffDays, type Day } from '../days';
+import { salutation } from '../words';
 
 export type Source = 'pooled' | 'claimed' | 'logged';
 export type Obligation = { source: Source; id: string; giver: string; what: string; receivedOn: Day; acknowledgedOn: Day | null };
@@ -75,5 +76,5 @@ export function noteTemplate(o: Pick<Obligation, 'source' | 'giver' | 'what'>, s
     o.source === 'pooled' ? `Thank you so much for giving toward ${o.what}. It means a great deal to us that you were part of it.`
     : o.source === 'claimed' ? `Thank you so much for the ${o.what} from our registry. We love it, and we will think of you every time we use it.`
     : `Thank you so much for ${o.what}. It was so thoughtful of you.`;
-  return `Dear ${o.giver},\n\n${line}\n\nWith love,\n${signOff}`;
+  return `${salutation(o.giver)}\n\n${line}\n\nWith love,\n${signOff}`;
 }

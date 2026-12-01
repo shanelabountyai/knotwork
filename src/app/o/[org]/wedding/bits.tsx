@@ -65,9 +65,10 @@ export function weddingTabs(slug: string, opts: { who?: Who; life?: boolean; cou
  * Round 2 (D-173): five top tabs and the current one's pages as a second row (`WeddingTabs`, the client half, marks the
  * current tab from the path); a count is a badge whose words stay in the link's name ("Approvals (1)").
  */
-export function WeddingNav({ slug, counts, life, mode, who }: { slug: string; counts?: { approvals: number; flags: number }; life?: boolean; mode?: 'planning' | 'life'; who?: Who }) {
+export function WeddingNav({ slug, counts, nav, life, mode, who }: { slug: string; counts?: { approvals: number; flags: number }; nav?: { approvals: number; flags: number }; life?: boolean; mode?: 'planning' | 'life'; who?: Who }) {
   const isLife = life || mode === 'life';
-  const groups = weddingTabs(slug, { who, life: isLife, counts });
+  // DUX-4: every page passes the view's counts (`nav`); a page that already worked them out may pass its own.
+  const groups = weddingTabs(slug, { who, life: isLife, counts: counts ?? nav });
   if (isLife) {
     const base = `/o/${slug}/wedding`;
     return (

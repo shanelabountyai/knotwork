@@ -448,3 +448,16 @@ body:not(:has(.kw-top)) > main:not(.brief):not(.guest):not(.kw-wall) { max-width
   body { background: #fff; color: #000; }
   main > section, .table-wrap { box-shadow: none; }
 }
+
+/* DUX-3 (D-202): the settings row under the top bar; on the settings index, a list with a line on each. */
+.kw-settings { max-width: var(--container); margin: 0 auto; padding: var(--s-2) var(--s-4) 0; }
+@media (min-width: 720px) { .kw-settings { padding: var(--s-3) var(--s-8) 0; } }
+.kw-settings ul { list-style: none; margin: 0; padding: 0 0 2px; display: flex; gap: var(--s-1); overflow-x: auto; scrollbar-width: thin; position: relative; }
+.kw-settings li { margin: 0; flex: none; }
+.kw-settings a { position: relative; display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 14px; border-radius: var(--r-pill); color: var(--ink); text-decoration: none; font-size: var(--t-sm); font-weight: 550; white-space: nowrap; border: 1px solid transparent; }
+.kw-settings a:hover { background: var(--sf-2); }
+.kw-settings a[aria-current='page'] { background: var(--ac-tint); border-color: var(--ac); font-weight: 700; }
+.kw-settings-index ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: var(--s-3); overflow: visible; padding-top: var(--s-4); }
+.kw-settings-index li { background: var(--sf); border: 1px solid var(--ln); border-radius: var(--r-2); box-shadow: var(--sh-1); padding: var(--s-3) var(--s-4); display: flex; flex-direction: column; gap: 2px; }
+.kw-settings-index a { padding: 0; min-height: var(--tap); font-size: var(--t-base); font-weight: 650; color: var(--ac); text-decoration: underline; text-underline-offset: 3px; }
+.kw-settings-index li small { white-space: normal; }

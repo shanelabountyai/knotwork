@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { requireOrg } from '@/core/authz/guards';
-import { allows } from '@/lib/knotwork/access';
+import { allows, isPartner } from '@/lib/knotwork/access';
 import { dashboardExtras } from '@/lib/knotwork/dashboard/store';
 import { diffDays, showDay } from '@/lib/knotwork/days';
 import { usd } from '@/lib/knotwork/money';
@@ -32,30 +32,41 @@ export default async function Dashboard({ params }: { params: Promise<{ org: str
   const { guests, seating, approvals, thanks, contingency } = extras;
   const base = `/o/${ctx.slug}/wedding`;
   const daysToGo = diffDays(v.date, v.today);
+  const past = daysToGo < 0;
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
   return (
     <main>
-      <WeddingNav who={v.who} slug={ctx.slug} mode={v.wedding.mode} counts={{ approvals: approvals?.waitingForYou ?? 0, flags: flags?.length ?? 0 }} />
+      <WeddingNav who={v.who} nav={v.nav} slug={ctx.slug} mode={v.wedding.mode} />
       <h1>Progress</h1>
       <p className="kw-lede">{v.wedding.title}: <strong>{showDay(v.date)}</strong>, {daysToGo >= 0 ? `${daysToGo} days to go` : `${-daysToGo} days ago`}. Every figure is worked out now, from the plan as it stands.</p>
       <div className="kw-grid">
 
       <section aria-label="Tasks">
-        <h2><Link href={`${base}/schedule`}>Tasks</Link>: {tasks.onTrackPct}% on track</h2>
-        <ul>
-          <li>{plural(tasks.total, 'task', 'tasks')}: {tasks.done} done, {tasks.onTrack} open and on track, {tasks.late} overdue, {tasks.impossible} that can no longer be finished in time</li>
-          {core.marginDays !== null && <li>{core.marginDays >= 0 ? `${core.marginDays} days of margin on the longest chain of tasks` : `${-core.marginDays} days short on the longest chain of tasks`}</li>}
-        </ul>
-        <h3>Overdue</h3>
-        {overdue.length === 0 ? <p>Nothing is overdue.</p> : (
-          <ul aria-label="Overdue tasks">
-            {overdue.map((t, n) => (
-              <li key={t.hidden ? `hidden-${n}` : t.row.id}>
-                {t.hidden ? <HiddenText h={t} owner={nameOf(v, t.owner)} /> : t.row.title}: due {showDay(t.due)} ({diffDays(v.today, t.due)} days ago){!t.hidden && t.row.assigneeId && <>, {nameOf(v, t.row.assigneeId)}</>}
-              </li>
-            ))}
-          </ul>
+        {/* DUX-1 (D-200): after the day, what was done and what is still open, with no lateness. DUX-8 (D-207): N of M first. */}
+        {past ? (
+          <>
+            <h2><Link href={`${base}/schedule`}>Tasks</Link>: {tasks.done} done, {tasks.open} still open</h2>
+            <p>The wedding day has passed, so nothing here counts as late any more. {isPartner(ctx.role) && v.wedding.mode === 'planning' && <>Switch to life-admin mode from the <Link href={`/o/${ctx.slug}`}>home page</Link> when you are ready.</>}</p>
+          </>
+        ) : (
+          <>
+            <h2><Link href={`${base}/schedule`}>Tasks</Link>: {tasks.onTrackOf} of {tasks.total} on track ({tasks.onTrackPct}%)</h2>
+            <ul>
+              <li>{plural(tasks.total, 'task', 'tasks')}: {tasks.done} done, {tasks.onTrack} open and on track, {tasks.late} overdue, {tasks.impossible} that can no longer be finished in time</li>
+              {core.marginDays !== null && <li>{core.marginDays >= 0 ? `${core.marginDays} days of margin on the longest chain of tasks` : `${-core.marginDays} days short on the longest chain of tasks`}</li>}
+            </ul>
+            <h3>Overdue</h3>
+            {overdue.length === 0 ? <p>Nothing is overdue.</p> : (
+              <ul aria-label="Overdue tasks">
+                {overdue.map((t, n) => (
+                  <li key={t.hidden ? `hidden-${n}` : t.row.id}>
+                    {t.hidden ? <HiddenText h={t} owner={nameOf(v, t.owner)} /> : t.row.title}: due {showDay(t.due)} ({diffDays(v.today, t.due)} days ago){!t.hidden && t.row.assigneeId && <>, {nameOf(v, t.row.assigneeId)}</>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
         )}
       </section>
 

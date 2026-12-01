@@ -11,6 +11,7 @@ import { view } from '../view';
 import { householdKind, Status, TableWrap } from '@/app/ui/kw';
 import { addHousehold } from './actions';
 import { GuestNav } from './nav';
+import { counted } from '@/lib/knotwork/words';
 
 export const metadata = { title: 'Guests' };
 const VENUE = { unset: 'no venue limits set', 'below-min': 'below the venue minimum', ok: 'within the venue limits', 'over-max': 'over the venue maximum' } as const;
@@ -28,13 +29,13 @@ export default async function Guests({ params }: { params: Promise<{ org: string
   const canEdit = allows(v.who, 'guests.edit');
   return (
     <main>
-      <WeddingNav who={v.who} slug={ctx.slug} mode={v.wedding.mode} />
+      <WeddingNav who={v.who} nav={v.nav} slug={ctx.slug} mode={v.wedding.mode} />
       <GuestNav slug={ctx.slug} />
       <h1>Guests</h1>
       <section aria-label="Headcount">
         <h2>Headcount</h2>
         <ul aria-label="Headcount summary" className="kw-plain kw-rows">
-          <li>{s.count.attending} attending ({s.count.adults} adults, {s.count.kids} children, {s.count.infants} infants), {s.count.declined} declined, {s.count.pending} not answered</li>
+          <li>{s.count.attending} attending ({counted(s.count.adults, 'adult', 'adults')}, {counted(s.count.kids, 'child', 'children')}, {counted(s.count.infants, 'infant', 'infants')}), {s.count.declined} declined, {s.count.pending} not answered</li>
           <li>{s.count.responded} of {s.count.invited} invited have answered ({s.count.responseRatePct}%)</li>
           <li>{s.cap.held} of {s.plan.cap} seats held, {s.cap.available} free</li>
           <li>Cost so far: {usd(s.costCents)} ({s.count.catererMeals} meals: {s.count.adults} adult, {s.count.kids} kids, {s.count.vendorMeals} vendor)</li>

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requireOrg } from '@/core/authz/guards';
 import { ActionForm } from '@/core/ui/action-form';
 import { allows, isPartner } from '@/lib/knotwork/access';
-import { dayOfDb, showDay } from '@/lib/knotwork/days';
+import { dayOfDb, showDay, showTime } from '@/lib/knotwork/days';
 import { usd } from '@/lib/knotwork/money';
 import { budgetView } from '@/lib/knotwork/secrecy/views';
 import { Figs, Keys, Status, TableWrap } from '@/app/ui/kw';
@@ -28,7 +28,7 @@ export default async function Budget({ params }: { params: Promise<{ org: string
   const t = b.totals;
   return (
     <main>
-      <WeddingNav who={v.who} slug={ctx.slug} mode={v.wedding.mode} />
+      <WeddingNav who={v.who} nav={v.nav} slug={ctx.slug} mode={v.wedding.mode} />
       <h1>Budget</h1>
       <Figs label="Budget figures" items={[
         { value: usd(t.actualCents), rule: `spent of ${usd(t.estimateCents)} estimated` },
@@ -108,7 +108,7 @@ export default async function Budget({ params }: { params: Promise<{ org: string
         </div>
       )}
       <ul aria-label="Snapshots">
-        {b.snapshots.map((s) => <li key={s.id}>{s.takenAt.toISOString().slice(0, 16).replace('T', ' ')} UTC: estimate {usd(s.totals.estimateCents)}, actual {usd(s.totals.actualCents)}{s.note && ` (${s.note})`}</li>)}
+        {b.snapshots.map((s) => <li key={s.id}>{showTime(s.takenAt, v.wedding.timeZone)}: estimate {usd(s.totals.estimateCents)}, actual {usd(s.totals.actualCents)}{s.note && ` (${s.note})`}</li>)}
       </ul>
 
       <h2>Spends</h2>

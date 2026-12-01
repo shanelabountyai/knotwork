@@ -23,7 +23,7 @@ export default async function Vendors({ params }: { params: Promise<{ org: strin
   const { v, vendors } = data;
   return (
     <main>
-      <WeddingNav who={v.who} slug={ctx.slug} mode={v.wedding.mode} />
+      <WeddingNav who={v.who} nav={v.nav} slug={ctx.slug} mode={v.wedding.mode} />
       <h1>Vendors</h1>
       <TableWrap label="Vendors">
       <table aria-label="Vendors" role="table" className="kw-stack-sm">

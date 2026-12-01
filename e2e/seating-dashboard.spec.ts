@@ -38,7 +38,7 @@ test('the dashboard: every figure in one place, a private spend counted and neve
   await juniper.getByRole('link', { name: 'Progress', exact: true }).first().click();
   await expect(juniper.getByRole('heading', { name: 'Progress', level: 1 })).toBeVisible();
   const section = (p: Page, name: string) => p.getByRole('region', { name });
-  await expect(section(juniper, 'Tasks')).toContainText('% on track');
+  await expect(section(juniper, 'Tasks')).toContainText(/\d+ of \d+ on track \(\d+%\)/); // DUX-8
   await expect(section(juniper, 'Tasks')).toContainText('Nothing is overdue.');
   await expect(section(juniper, 'Headcount')).toContainText('12 of 12 seats held (100%)');
   await expect(section(juniper, 'Headcount')).toContainText('Seating: 5 of 5 seated at 2 tables');

@@ -58,7 +58,7 @@ export async function overviewView(tx: Tx, ctx: OrgCtx, v: V, withFlags: boolean
   const waiting = await tx.consentRequest.count({ where: { ...inOrg(ctx), status: 'pending', expiresAt: { gt: now() }, proposerId: { not: ctx.userId } } });
   const flags = withFlags ? await flagsView(tx, ctx, v, true) : [];
   return {
-    open: plan.filter((t) => !t.done).length, late: states.filter((t) => t.state === 'late').length, impossible: states.filter((t) => t.state === 'impossible').length,
+    open: plan.filter((t) => !t.done).length, done: plan.filter((t) => t.done).length, late: states.filter((t) => t.state === 'late').length, impossible: states.filter((t) => t.state === 'impossible').length,
     marginDays: schedule.marginDays, waiting, flags,
   };
 }

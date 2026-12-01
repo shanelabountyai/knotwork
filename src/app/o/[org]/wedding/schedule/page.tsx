@@ -28,14 +28,15 @@ export default async function Schedule({ params, searchParams }: { params: Promi
   const editing = canEdit ? shown.find((l) => l.row.id === editId) : undefined;
   const bind = <A extends unknown[], R>(fn: (slug: string, ...a: A) => R) => fn.bind(null, ctx.slug);
   const people = [...v.people];
+  const past = v.today > v.date; // DUX-1: no date move offered once the day has passed
 
   return (
     <main>
-      <WeddingNav who={v.who} slug={ctx.slug} mode={v.wedding.mode} />
+      <WeddingNav who={v.who} nav={v.nav} slug={ctx.slug} mode={v.wedding.mode} />
       <h1>Schedule</h1>
       <p className="kw-lede">
         Wedding: <strong>{showDay(v.date)}</strong>. Today: {showDay(v.today)}.
-        {partner && <> <Link href={`/o/${ctx.slug}/wedding/date`}>Move the date</Link></>}
+        {partner && !past && <> <Link href={`/o/${ctx.slug}/wedding/date`}>Move the date</Link></>}
       </p>
       <div className="kw-grid">
       <section aria-label="The longest chain">
@@ -49,7 +50,7 @@ export default async function Schedule({ params, searchParams }: { params: Promi
           <p>Every task is finished.</p>
         )}
       </section>
-        {partner && (
+        {partner && !past && (
           <div className="card">
             <h2>Move the date</h2>
             <p>Pick a new date to see what it does to the plan first. Nothing changes until your partner approves.</p>

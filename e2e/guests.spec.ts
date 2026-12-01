@@ -34,7 +34,7 @@ test.beforeAll(async ({ browser }) => {
 test('the seeded list fills the cap exactly, so the B list waits', async () => {
   await juniper.goto(`${ORG}/wedding/guests`);
   const summary = juniper.getByRole('list', { name: 'Headcount summary' });
-  await expect(summary).toContainText('5 attending (4 adults, 1 children, 0 infants), 0 declined, 5 not answered');
+  await expect(summary).toContainText('5 attending (4 adults, 1 child, 0 infants), 0 declined, 5 not answered');
   await expect(summary).toContainText('12 of 12 seats held, 0 free');
   await expect(summary).toContainText('Cost so far: $423.00 (6 meals: 4 adult, 1 kids, 1 vendor)'); // 4 × $87 + $35 + $40
   await expect(juniper.getByRole('table', { name: 'Households' }).locator('tbody tr')).toHaveCount(9);
@@ -48,7 +48,7 @@ test('a guest declines through their own link; the cost delta is named and seats
   const guest = await (await browser.newContext()).newPage(); // no account, no cookies: the link is all they have
   await guest.goto(links.ashbys);
   await expect(guest.getByRole('heading', { name: 'Juniper & Rowan' })).toBeVisible();
-  await expect(guest.getByText('Dear The Ashbys, please reply by')).toBeVisible();
+  await expect(guest.getByText('The Ashbys, please reply by')).toBeVisible();
   for (const name of ['Hal Ashby', 'Io Ashby']) await guest.getByRole('group', { name }).getByLabel('Cannot attend').check();
   await guest.getByRole('button', { name: 'Send reply' }).click();
   await expect(guest.getByRole('status')).toContainText('Thank you. Your reply is saved');
@@ -60,7 +60,7 @@ test('a guest declines through their own link; the cost delta is named and seats
   await expect(changes).toContainText('Io declined: −$87.00');
   await expect(changes.getByRole('listitem').first()).toContainText('declined: −$87.00 (3 attending, $249.00)'); // newest first: after both
   const summary = juniper.getByRole('list', { name: 'Headcount summary' });
-  await expect(summary).toContainText('3 attending (2 adults, 1 children, 0 infants), 2 declined, 5 not answered');
+  await expect(summary).toContainText('3 attending (2 adults, 1 child, 0 infants), 2 declined, 5 not answered');
   await expect(summary).toContainText('10 of 12 seats held, 2 free');
   await expect(summary).toContainText('Cost so far: $249.00');
   await expect(summary).toContainText('below the venue minimum (minimum 8)');
@@ -159,7 +159,7 @@ test('the caterer\'s brief carries counts and dietary rollups, never a guest\'s 
   await juniper.getByRole('link', { name: 'Fennel & Fig Catering' }).click();
   await juniper.getByRole('button', { name: 'Regenerate brief' }).click();
   const brief = juniper.getByLabel('Vendor brief');
-  await expect(brief).toContainText('- Confirmed so far: 5 attending (4 adults, 1 children, 0 infants)');
+  await expect(brief).toContainText('- Confirmed so far: 5 attending (4 adults, 1 child, 0 infants)');
   await expect(brief).toContainText('- Meals: 6 (4 adult, 1 kids, 1 vendor)');
   await expect(brief).toContainText('- Dietary: gluten free 1, nut allergy 1, vegetarian 1');
   const text = (await brief.textContent())!;
