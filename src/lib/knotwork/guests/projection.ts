@@ -5,6 +5,7 @@
 // couple's private notes) simply has no path out. The RSVP-by date is the same for every household. The sweep in
 // tests/knotwork/guests-pure.test.ts and e2e/guests.spec.ts compares an A household with a B household.
 import { showDay, type Day } from '../days';
+import { salutation } from '../words';
 
 export const DIETARY = ['vegetarian', 'vegan', 'gluten_free', 'dairy_free', 'nut_allergy', 'shellfish_allergy', 'kosher', 'halal'] as const;
 export const ACCESSIBILITY = ['wheelchair', 'step_free', 'hearing', 'vision', 'seating_near_exit'] as const;
@@ -57,7 +58,7 @@ export const stopLink = (rsvpUrl: string) => `${rsvpUrl}/stop`;
 export function reminderText(i: { householdName: string; weddingTitle: string; rsvpBy: Day; url: string; step: number }): { subject: string; body: string } {
   return {
     subject: `Please reply: ${i.weddingTitle}`,
-    body: `Dear ${i.householdName},\n\nWe would love to know whether you can join us. Please reply by ${showDay(i.rsvpBy)}:\n${i.url}\n\n${i.weddingTitle}\n\nTo stop these reminders: ${stopLink(i.url)}`,
+    body: `${salutation(i.householdName)}\n\nWe would love to know whether you can join us. Please reply by ${showDay(i.rsvpBy)}:\n${i.url}\n\n${i.weddingTitle}\n\nTo stop these reminders: ${stopLink(i.url)}`,
   };
 }
 

@@ -1,3 +1,4 @@
+import { showTime } from '@/lib/knotwork/days';
 import { requireOrg } from '@/core/authz/guards';
 import { activityView } from '@/lib/knotwork/secrecy/views';
 import { NoWedding, WeddingNav } from '../bits';
@@ -25,7 +26,7 @@ export default async function Activity({ params }: { params: Promise<{ org: stri
   const { v, lines } = data;
   return (
     <main>
-      <WeddingNav who={v.who} slug={ctx.slug} life={v.wedding.mode === 'life'} />
+      <WeddingNav who={v.who} nav={v.nav} slug={ctx.slug} life={v.wedding.mode === 'life'} />
       <h1>Activity</h1>
       <p>Everything anyone changed, newest first. Entries cannot be edited or removed.</p>
       <ol aria-label="Activity" reversed>
@@ -33,7 +34,7 @@ export default async function Activity({ params }: { params: Promise<{ org: stri
           const keys = [...new Set([...Object.keys(e.before ?? {}), ...Object.keys(e.after ?? {})])];
           return (
             <li key={e.id}>
-              <time dateTime={e.at.toISOString()}>{e.at.toISOString().slice(0, 16).replace('T', ' ')} UTC</time> · <strong>{nameOf(v, e.actorUserId)}</strong> {e.text} {ENTITY_TEXT[e.entity] ?? e.entity}: {e.label}
+              <time dateTime={e.at.toISOString()}>{showTime(e.at, v.wedding.timeZone)}</time> · <strong>{nameOf(v, e.actorUserId)}</strong> {e.text} {ENTITY_TEXT[e.entity] ?? e.entity}: {e.label}
               {e.before && e.after && keys.length > 0 && (
                 <ul>{keys.map((k) => <li key={k}>{k}: {show(e.before![k])} → {show(e.after![k])}</li>)}</ul>
               )}

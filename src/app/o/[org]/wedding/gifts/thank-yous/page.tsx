@@ -33,7 +33,7 @@ export default async function ThankYous({ params }: { params: Promise<{ org: str
   const ack = { pooled: acknowledgeThankYou, claimed: acknowledgeClaim, logged: acknowledgeReceivedGift } as const;
   return (
     <main>
-      <WeddingNav who={v.who} slug={ctx.slug} life={v.wedding.mode === 'life'} />
+      <WeddingNav who={v.who} nav={v.nav} slug={ctx.slug} life={v.wedding.mode === 'life'} />
       <GiftNav slug={ctx.slug} />
       <h1>Thank-yous</h1>
       <p><strong aria-label="Overdue thank-yous">{book.headline}</strong></p>

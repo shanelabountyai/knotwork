@@ -26,7 +26,7 @@ export default async function Household({ params }: { params: Promise<{ org: str
   if (!tasks) {
     return (
       <main>
-        <WeddingNav who={data.v.who} slug={ctx.slug} />
+        <WeddingNav who={data.v.who} nav={data.v.nav} slug={ctx.slug} />
         <h1>Household tasks</h1>
         <p>Household tasks begin in life-admin mode, after the wedding. <Link href={`/o/${ctx.slug}/wedding/archive`}>About life-admin mode</Link>.</p>
       </main>
@@ -34,7 +34,7 @@ export default async function Household({ params }: { params: Promise<{ org: str
   }
   return (
     <main>
-      <WeddingNav who={data.v.who} slug={ctx.slug} life />
+      <WeddingNav who={data.v.who} nav={data.v.nav} slug={ctx.slug} life />
       <h1>Household tasks</h1>
       <p>Things that come round again. Each one is next due its interval after the last time it was done (a month from the 31st lands on the month&apos;s last day), or, yearly, on your anniversary. Never done: due now.</p>
 

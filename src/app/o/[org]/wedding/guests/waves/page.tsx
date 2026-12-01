@@ -32,7 +32,7 @@ export default async function Waves({ params }: { params: Promise<{ org: string 
 
   return (
     <main>
-      <WeddingNav who={v.who} slug={ctx.slug} mode={v.wedding.mode} />
+      <WeddingNav who={v.who} nav={v.nav} slug={ctx.slug} mode={v.wedding.mode} />
       <GuestNav slug={ctx.slug} />
       <h1>Invitations and cap</h1>
       <ul aria-label="Cap">

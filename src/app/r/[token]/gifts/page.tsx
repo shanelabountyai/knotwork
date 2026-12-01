@@ -30,7 +30,7 @@ export default async function Gifts({ params, searchParams }: { params: Promise<
   return (
     <main className="guest">
       <GuestHead title={`${view.weddingTitle}: gifts`} />
-      <p>Dear {view.householdName}, these are gifts several people can give toward together. Give any part; if a gift needs less than you offer, the rest comes straight back to you.</p>
+      <p>{view.householdName}, these are gifts several people can give toward together. Give any part; if a gift needs less than you offer, the rest comes straight back to you.</p>
       <p>No payment is taken on this page: a contribution is recorded, not charged.</p>
       {done && !problem && <p role="status" tabIndex={-1} autoFocus>{done}</p>}
       {problem && <p role="alert" tabIndex={-1} autoFocus>{problem} Nothing was recorded.</p>}
