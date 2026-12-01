@@ -1,4 +1,4 @@
--- Knotwork D-199: pin search_path on every trigger and guard function, with pg_temp LAST.
+-- Knotwork D-209: pin search_path on every trigger and guard function, with pg_temp LAST.
 --
 -- THE HOLE. No Knotwork guard function set search_path, and each names its tables unqualified ("ConsentRequest",
 -- "Membership", "Wedding", "Org"). For tables, Postgres looks in the session's temporary schema FIRST, and every role

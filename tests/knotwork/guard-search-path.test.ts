@@ -5,7 +5,7 @@ import { now } from '@/core/clock';
 import { addDays, dayOfDb, todayIn } from '@/lib/knotwork/days';
 import { as, db, makeWedding, ok, type Couple } from './db';
 
-// D-199: a temporary table must not answer a guard's question. No Knotwork guard function set `search_path`, and each
+// D-209: a temporary table must not answer a guard's question. No Knotwork guard function set `search_path`, and each
 // names its tables unqualified ("ConsentRequest", "Membership", "Wedding", "Org"). Postgres looks in the session's
 // temporary schema first for tables, and every role may create temporary tables, so the app's own login could
 // CREATE TEMP TABLE "ConsentRequest", put an "approved" row in it, and every guard read that row instead of the real

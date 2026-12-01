@@ -3,7 +3,7 @@
 ## ▶ 2026-12-01 (latest): Shane's answers to PRD DUX-1 to DUX-8, built on branch `design/dux` (draft PR, not merged, not deployed)
 Shane answered the eight design-review questions in chat, one at a time (all eight: the recommended option), and said
 to build them. Stacked on `design/round-2` (his choice; round 2's D-173 to D-184 come with it) with `main` merged in.
-Decisions D-200 to D-208 (D-199 is taken by open PR #11).
+Decisions D-200 to D-208 (#11's search_path fix is D-209; D-199 is the merge policy, #13).
 
 - **Built:** DUX-1 a calm home and dashboard after the wedding day (no lateness, no date move, the life-admin switch
   first); DUX-3 one Settings link with a settings page and a settings row (`settings-nav.tsx`); DUX-4 the Approvals and
@@ -18,13 +18,13 @@ Decisions D-200 to D-208 (D-199 is taken by open PR #11).
 ## ▶ 2026-11-28 (latest): the D-172 guard findings (branch `fix/d172-guards`, draft PR, not merged, not deployed)
 ## ▶ 2026-11-28 (latest): every guard function's `search_path` pinned (branch `fix/guard-search-path`, draft PR, not merged, not deployed)
 Unattended run on Shane's instruction. No questions asked. Cut from `main` at `4db2ec7` (PR #9 merged). PR #10,
-`plan/per-person-db-roles` and every `design/*` branch were not touched. Decision D-199 (PR #10's plan calls it D-208).
+`plan/per-person-db-roles` and every `design/*` branch were not touched. Decision D-209 (renumbered on merge from D-199, which #13 took; PR #10's plan calls it D-208).
 
 - **The hole, reproduced on Knotwork's own schema:** no guard function set `search_path`, so a temporary table named
   `"ConsentRequest"`, `"Membership"`, `"Wedding"` or `"Org"`, made by the app's own login, answered the guard instead of
   the real one. Six attacks went through as a role that owns nothing (date, approval rules, wedding delete, a spend over
   the threshold, a helper approving).
-- **The fix (D-199):** one migration, `20261128000020_knotwork_guard_search_path`. `ALTER FUNCTION ... SET search_path =
+- **The fix (D-209):** one migration, `20261128000020_knotwork_guard_search_path`. `ALTER FUNCTION ... SET search_path =
   pg_catalog, public, pg_temp` on every function in `public`, read from `pg_proc` (37: 34 Knotwork, 3 template, one of
   them `SECURITY DEFINER`). `pg_temp` must be named, last: left out, Postgres searches it first and the hole stays.
   No function body changed; no applied migration edited; no app code changed.
