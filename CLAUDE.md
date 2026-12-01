@@ -53,6 +53,9 @@ where they differ. Current phase plan: `docs/knotwork/PHASE-5-PLAN.md`. Session 
   the current time. Money is integer cents (`src/lib/knotwork/money.ts`); never a float.
 - Every write to a Knotwork entity calls `logChange` in the same transaction (`src/lib/knotwork/changelog.ts`).
 - Never weaken, skip or delete a test, invariant or gate to get green. If a gate fails, stop and report.
+- Branch + PR, never commit to `main`, never force-push. Merge if green (D-199): when every condition there holds,
+  merge with a merge commit; otherwise leave it for Shane.
+- **Decisions made in chat:** when Shane decides something outside this repo, the next session records it in `docs/knotwork/decisions.md` (who, when, the options) before building on it. A question already answered there is not asked again.
 - No deploys, no hosting or account changes, no secrets in commits, no real people, no live email, SMS, payments or
   model calls.
 
@@ -69,3 +72,9 @@ where they differ. Current phase plan: `docs/knotwork/PHASE-5-PLAN.md`. Session 
 
 A phase is not done until its fixtures and its demo story pass. No Phase N+1 work while a Phase N gate fails. Record
 each judgment call as the next row in `docs/knotwork/decisions.md`; never edit an existing row.
+
+## Morning pickup (after an overnight cloud run)
+1. Read the run's PR and the top section of `NEXT.md`: what was built, decided and left open, and the gate output.
+2. **Clean, green, no open questions:** nothing to do; merge-if-green handles it (D-199). No need to pull it down.
+3. **Needs judgment, checks failed, or it touches deploy or secrets:** pick it up locally. `git fetch`, check out the PR branch in VS Code, start Claude Code. It reads this file and `NEXT.md`, so it continues on the same branch and PR.
+4. Make the decisions in that local session, not in chat, and record each one in `docs/knotwork/decisions.md` so tonight's run builds on it.
