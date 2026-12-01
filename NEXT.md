@@ -1,5 +1,20 @@
 # NEXT
 
+## ▶ 2026-12-01 (latest): Shane's answers to PRD DUX-1 to DUX-8, built on branch `design/dux` (draft PR, not merged, not deployed)
+Shane answered the eight design-review questions in chat, one at a time (all eight: the recommended option), and said
+to build them. Stacked on `design/round-2` (his choice; round 2's D-173 to D-184 come with it) with `main` merged in.
+Decisions D-200 to D-208 (D-199 is taken by open PR #11).
+
+- **Built:** DUX-1 a calm home and dashboard after the wedding day (no lateness, no date move, the life-admin switch
+  first); DUX-3 one Settings link with a settings page and a settings row (`settings-nav.tsx`); DUX-4 the Approvals and
+  Re-confirmation counts on every wedding page (`v.nav`, two reads in the page's transaction); DUX-5 times in the
+  wedding's zone (`showTime`); DUX-6 no "Dear The …", `salutation()` and `counted()` (`words.ts`); DUX-7 the wall every
+  20 s under reduce-motion; DUX-8 "N of M on track (P%)".
+- **Not built:** DUX-2 (sign-in landing): `/onboarding` is template-owned; it is a request to saas-foundation (D-201).
+- **Tests:** `tests/knotwork/dux-pure.test.ts` (new); one e2e test for all eight in `e2e/design.spec.ts`; tests that
+  asserted the old wording now assert the new (D-204, D-205, D-207); `e2e/security-pages.spec.ts` clicks Settings first.
+- **You:** review the PR (it carries design round 2 as well); ask saas-foundation for the after-sign-in hook (DUX-2).
+
 ## ▶ 2026-11-28 (latest): the D-172 guard findings (branch `fix/d172-guards`, draft PR, not merged, not deployed)
 Unattended run; Shane approved it in chat (2026-11-28 00:33 CT). No questions asked. Cut from `main` at `bba4823`; PR #7
 was merged into `main` during the run (`1c4e4c0`), and that `main` was merged into this branch (no conflict, no rebase). PR #7,
