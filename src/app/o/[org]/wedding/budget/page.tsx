@@ -2,14 +2,14 @@ import Link from 'next/link';
 import { requireOrg } from '@/core/authz/guards';
 import { ActionForm } from '@/core/ui/action-form';
 import { allows, isPartner } from '@/lib/knotwork/access';
-import { dayOfDb, showDay } from '@/lib/knotwork/days';
+import { dayOfDb, showDay, showTime } from '@/lib/knotwork/days';
 import { usd } from '@/lib/knotwork/money';
 import { budgetView } from '@/lib/knotwork/secrecy/views';
 import { Figs, Keys, Status, TableWrap } from '@/app/ui/kw';
 import { addCategory, addExpense, takeBudgetSnapshot, updateCategory } from '../actions';
 import { HiddenText, MineNote, NoWedding, PrivacySelect, privacyValue, WeddingNav } from '../bits';
 import { setCategoryPrivacy, setExpensePrivacy } from '../privacy/actions';
-import { nameOf, view } from '../view';
+import { nameOf, partnerName, view } from '../view';
 
 export const metadata = { title: 'Budget' };
 
@@ -28,7 +28,7 @@ export default async function Budget({ params }: { params: Promise<{ org: string
   const t = b.totals;
   return (
     <main>
-      <WeddingNav who={v.who} slug={ctx.slug} mode={v.wedding.mode} />
+      <WeddingNav who={v.who} nav={v.nav} slug={ctx.slug} mode={v.wedding.mode} />
       <h1>Budget</h1>
       <Figs label="Budget figures" items={[
         { value: usd(t.actualCents), rule: `spent of ${usd(t.estimateCents)} estimated` },
@@ -96,7 +96,7 @@ export default async function Budget({ params }: { params: Promise<{ org: string
             {partner && <PrivacySelect />}
             <button type="submit">Record spend</button>
           </ActionForm>
-          <Keys on={0}>A spend over {usd(v.wedding.spendThresholdCents)} takes both keys: it goes to Approvals first.</Keys>
+          <Keys state="none" partner={partnerName(v, ctx.userId)} />
           </div>
           <div className="card">
           <h2>Snapshots</h2>
@@ -108,7 +108,7 @@ export default async function Budget({ params }: { params: Promise<{ org: string
         </div>
       )}
       <ul aria-label="Snapshots">
-        {b.snapshots.map((s) => <li key={s.id}>{s.takenAt.toISOString().slice(0, 16).replace('T', ' ')} UTC: estimate {usd(s.totals.estimateCents)}, actual {usd(s.totals.actualCents)}{s.note && ` (${s.note})`}</li>)}
+        {b.snapshots.map((s) => <li key={s.id}>{showTime(s.takenAt, v.wedding.timeZone)}: estimate {usd(s.totals.estimateCents)}, actual {usd(s.totals.actualCents)}{s.note && ` (${s.note})`}</li>)}
       </ul>
 
       <h2>Spends</h2>

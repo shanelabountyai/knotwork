@@ -44,7 +44,8 @@ test('the couple sees each gift\'s progress and who gave, and no household\'s am
   const feed = await juniper.getByRole('list', { name: 'Activity' }).innerText();
   expect(feed).toContain('The Lindqvists gave toward Honeymoon canoe trip');
   // Every line of the feed about a gift: who and what, and not one figure.
-  const giftLines = feed.split('\n').filter((l) => /canoe trip|Record player/.test(l)).map((l) => l.replace(/^.*? UTC · /, ''));
+  // Each line starts with its time in the wedding's zone (DUX-5), then " · ".
+  const giftLines = feed.split('\n').filter((l) => /canoe trip|Record player/.test(l)).map((l) => l.replace(/^.*?[AP]M · /, ''));
   expect(giftLines.length).toBeGreaterThanOrEqual(8); // two gifts added, four contributions, one funded, two thank-yous
   for (const line of giftLines) expect(line).not.toMatch(/\d|\$/);
 });

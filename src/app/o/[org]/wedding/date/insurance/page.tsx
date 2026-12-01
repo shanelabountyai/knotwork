@@ -23,7 +23,7 @@ export default async function Insurance({ params, searchParams }: { params: Prom
   const back = `/o/${ctx.slug}/wedding/date${move ? `?to=${move.to}` : ''}`;
   return (
     <main>
-      <WeddingNav who={v.who} slug={ctx.slug} mode={v.wedding.mode} />
+      <WeddingNav who={v.who} nav={v.nav} slug={ctx.slug} mode={v.wedding.mode} />
       <h1>Moving the date: insurance and contracts</h1>
       <p role="note"><strong>General information, not insurance or legal advice.</strong> Policies and contracts differ. What yours say is what counts; read the wording, and ask the vendor or the insurer when something is unclear. Nothing here is a quote, an offer or a recommendation of any company.</p>
       <p><Link href={back}>Back to the date move</Link></p>
@@ -71,12 +71,12 @@ export default async function Insurance({ params, searchParams }: { params: Prom
           </ul>
         )}
 
-        <h3>What the move would leave late or impossible</h3>
+        <h3>What the move would leave late or unable to fit before the new date</h3>
         {!move ? <p>Pick a new date on the <Link href={`/o/${ctx.slug}/wedding/date`}>date move page</Link> and follow its link here to see this.</p> : (
           <>
             {move.late.length === 0 && move.impossible.length === 0 && <p>Nothing: every task still fits.</p>}
             {move.late.length > 0 && <ul aria-label="Late after the move">{move.late.map((t, i) => <li key={i}>{t.title}: due {showDay(t.due)}{t.isNew ? ' (new)' : ''}</li>)}</ul>}
-            {move.impossible.length > 0 && <ul aria-label="Impossible after the move">{move.impossible.map((t, i) => <li key={i}>{t.title}: cannot be finished by {showDay(t.due)}{t.isNew ? ' (new)' : ''}</li>)}</ul>}
+            {move.impossible.length > 0 && <ul aria-label="Can't fit before the new date">{move.impossible.map((t, i) => <li key={i}>{t.title}: cannot be finished by {showDay(t.due)}{t.isNew ? ' (new)' : ''}</li>)}</ul>}
           </>
         )}
       </section>

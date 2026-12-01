@@ -2,11 +2,14 @@
 import { notFound } from 'next/navigation';
 import { inOrg, type OrgCtx } from '@/core/authz/guards';
 import { withOrg, type Tx } from '@/core/db/rls';
-import { allows, type Capability, type Who } from '@/lib/knotwork/access';
+import { allows, isPartner, type Capability, type Who } from '@/lib/knotwork/access';
+import { waitingFor } from '@/lib/knotwork/lifeadmin/store';
 import { loadWedding, loadWho, syncPairing, todayOf, weddingDay, type WeddingRow } from '@/lib/knotwork/context';
 import type { Day } from '@/lib/knotwork/days';
 
-export type View = { who: Who; wedding: WeddingRow; today: Day; date: Day; people: Map<string, string>; partners: string[] };
+/** `nav`: the two counts the wedding tabs show on every page (PRD DUX-4, D-203): requests waiting for this partner's key, and
+ * open vendor re-confirmations for a viewer who may see vendors. A helper gets 0 for what their grants do not reach. */
+export type View = { who: Who; wedding: WeddingRow; today: Day; date: Day; people: Map<string, string>; partners: string[]; nav: { approvals: number; flags: number } };
 
 /**
  * Runs `fn` inside the org's scope with the page's basics. A page the viewer may not see is notFound, like a page
@@ -24,9 +27,19 @@ export async function view<T>(ctx: OrgCtx, cap: Capability, fn: (tx: Tx, v: View
       who, wedding, today: todayOf(wedding), date: weddingDay(wedding),
       people: new Map(members.map((m) => [m.userId, m.user.name || m.user.email])),
       partners: members.filter((m) => m.role === 'owner').map((m) => m.userId),
+      // One at a time: these share the transaction's single connection.
+      nav: {
+        approvals: isPartner(ctx.role) ? await waitingFor(tx, ctx) : 0,
+        flags: allows(who, 'vendors.view') ? await tx.vendorFlag.count({ where: { ...inOrg(ctx), ackAt: null } }) : 0,
+      },
     };
     return { ...(await fn(tx, v)), v };
   });
 }
 
 export const nameOf = (v: View, userId: string | null | undefined) => (userId ? (v.people.get(userId) ?? 'someone who has left') : 'the app');
+/** The other partner's name, for the keys' words; "your partner" while there is none. */
+export const partnerName = (v: View, me: string) => {
+  const other = v.partners.find((id) => id !== me);
+  return other ? nameOf(v, other) : 'your partner';
+};

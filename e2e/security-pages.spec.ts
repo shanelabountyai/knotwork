@@ -11,6 +11,8 @@ for (const [slug, name] of [['acme', 'Acme Studio'], ['globex', 'Globex Labs']] 
     await page.goto('/demo');
     await page.getByRole('button', { name: `owner@${slug}.demo.test` }).click();
     await page.getByRole('link', { name }).click();
+    // Knotwork (DUX-3, D-202): the settings pages are behind one "Settings" link in the top bar, with their own row.
+    await page.getByRole('navigation', { name: 'Workspace' }).getByRole('link', { name: 'Settings' }).click();
     // The nav holding the settings links, however many nav rows a clone's layout adds (F-08).
     const nav = page.getByRole('navigation').filter({ has: page.getByRole('link', { name: 'Audit log' }) });
 
