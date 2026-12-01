@@ -1,5 +1,53 @@
 # NEXT
 
+## ▶ 2026-11-28 (latest): the D-172 guard findings (branch `fix/d172-guards`, draft PR, not merged, not deployed)
+Unattended run; Shane approved it in chat (2026-11-28 00:33 CT). No questions asked. Cut from `main` at `bba4823`; PR #7
+was merged into `main` during the run (`1c4e4c0`), and that `main` was merged into this branch (no conflict, no rebase). PR #7,
+`design/impl` and any `design/*` branch were not touched. Decisions D-190 to D-198 (numbered above tonight's other runs).
+
+- **One new migration, `20261128000010_knotwork_guard_d172`** (no applied migration edited, no old function replaced;
+  five new triggers, each named to fire after the guard it completes, D-196). App code unchanged (one comment in
+  `execute.ts`). One schema line: `Vendor.usedRequestIds`.
+- **Findings: 4 of 5 closed, 1 partly.**
+  1. Forged approval: **partly** (D-190). The decider of an approval must be a partner of the workspace
+     (`ConsentRequest_partner_guard`). Raw SQL naming the real other partner still passes: the database has no identity
+     it can trust. Not closable in the database layer as it is hosted now.
+  2. Burning a pending request: **closed** (D-193, D-192). A request is named on the wedding only in the statement that
+     changes the date or the rules, never at birth; any expense naming a request needs it approved, for that amount, unspent.
+  3. Vendor and expense reuse: **closed** (D-191, D-192). `Vendor.usedRequestIds` kept by `Vendor_request_once`
+     (backfilled); an expense that names a request is never deleted while its workspace exists (`Expense_request_once`).
+  4. Wedding DELETE: **closed** (D-195). `Wedding_delete_guard`; the workspace's own deletion still takes it (tested
+     through `destroyOrg`). A wedding also cannot change workspace (the review's must-fix, D-198).
+  5. Payload: **closed** (D-194). The new date is the request's `to`; the three rules are the request's three; and a
+     contract is signed for the total its request approved (D-198).
+- **Tests:** `tests/knotwork/guard-d172.test.ts`; `structure.test.ts` +1. With its trigger off, every attack test fails
+  (16 of 21, D-197). Nothing deleted, skipped or weakened.
+- **Independent review (D-198):** 2 must-fix, both fixed (the `orgId` route around the DELETE guard; the docs were not
+  yet committed); 2 should-fix (contract total: fixed; the unchecked proposer: recorded under finding 1); 2 nits fixed.
+- **Gate and CI:** in the PR body, per check.
+- **You:** review and merge the draft PR (it adds a migration, so the merge loop will not). Decide whether finding 1's
+  open half matters before any real couple uses this: closing it needs a database role per person (hosting), not a trigger.
+
+## ▶ 2026-11-28 (latest): PR #6 merged; the old-request guard fixed (branch `fix/guard-used-request`, draft PR, not merged, not deployed)
+Unattended run on Shane's instruction in chat (2026-11-27): "merge #6 now, then fix should-fix #2 only". No questions asked.
+
+- **PR #6 merged** (merge commit `6b6838a`, pinned to head `5641a1a`, whose three checks were green). `phase-5` kept (PR #7
+  is based on it). Main's CI on `6b6838a`: `ci (off)`, `modules-removed`, `oracles` all success.
+- **The fix (D-170, D-171):** the date, approval-rules and mode guards refused only the PREVIOUS request, so a direct
+  UPDATE could reuse an older executed one (mode A → B → A). New migration `20261128000002_knotwork_guard_used_request`:
+  `Wedding.usedRequestIds` (kept only by the trigger `Wedding_request_once`) lists every request those fields were changed
+  with; a change naming one again is refused, the list cannot be written by anyone, and existing weddings are backfilled
+  with every approved request of the three kinds. 3/3 guards. App code unchanged.
+- **Tests:** `tests/knotwork/guard-used-request.test.ts` (8: date, NULL-then-reuse, settings, mode with reversal and a
+  fresh request, solo mode, the list cannot be written, a re-created wedding, the backfill on existing data); 7 of the 8
+  fail with the trigger disabled. `structure.test.ts` +1. Nothing deleted, skipped or weakened.
+- **Independent review:** approve, no must-fix. Its should-fixes: the D-row (added) and an honest scope; its other
+  findings are recorded, not changed (D-172: raw-SQL forged approval, a pending request can be burned, the vendor and
+  expense guards' similar gaps, no wedding DELETE guard, no payload check on date and rules).
+- **Gate here:** see the PR body (lint, typecheck, build, vitest, fixtures, pytest, Playwright).
+- **You:** review and merge the draft PR (it adds a migration, so the merge loop will not). Then decide on D-172's list.
+
+## ▶ 2026-11-26: design pass, branch `design/impl` from `phase-5`, draft PR "Knotwork: design pass" (not merged, not deployed)
 ## ▶ 2026-11-28 (latest): design round 2, branch `design/round-2` on `design/impl` (NOT pushed: no repo access this run)
 Unattended scheduled run (Shane, chat 2026-11-27 6:03 PM CT: seven fixes from four persona reviews). `design/dux` did
 not exist on the remote, so this is cut from `design/impl` at `3e347cb` (PR #7, still open). Decisions D-173 to D-182.
