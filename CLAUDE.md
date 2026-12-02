@@ -55,9 +55,21 @@ where they differ. Current phase plan: `docs/knotwork/PHASE-5-PLAN.md`. Session 
 - Never weaken, skip or delete a test, invariant or gate to get green. If a gate fails, stop and report.
 - Branch + PR, never commit to `main`, never force-push. Merge if green (D-199): when every condition there holds,
   merge with a merge commit; otherwise leave it for Shane.
+  Exception: a PR that touches Prisma migrations is never merged by the nightly loop; Shane merges it himself.
+- **Not a production repo.** Public, not deployed, synthetic data only: never call it live or in production. Merging
+  `main` deploys nothing: `vercel.json` exists, but no Vercel project is linked (checked 2026-12-02).
+  Planned hosting is Neon; no real couple uses it before per-person database logins exist (imported chat decisions).
 - **Decisions made in chat:** when Shane decides something outside this repo, the next session records it in `docs/knotwork/decisions.md` (who, when, the options) before building on it. A question already answered there is not asked again.
 - No deploys, no hosting or account changes, no secrets in commits, no real people, no live email, SMS, payments or
   model calls.
+
+## Cross-repo rules (Shane's, all build-log repos)
+
+- Never call Notion, Stripe or Postman from unattended runs.
+- Cloud builds of LLM phases use a fake model and a template fallback, no API key.
+- No invented numbers, metrics or testimonials. Briefs carry an "At a glance" block.
+- Build-log repos are public by default; every repo is on the Nightly PR merge loop scan list (Knotwork's listing is
+  unverified).
 
 ## Local environment
 
