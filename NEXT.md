@@ -1,5 +1,53 @@
 # NEXT
 
+## ▶ 2026-12-02 (latest): post-merge review of #12 (fix PR #15) and the pre-live portfolio pack (this branch; draft PRs, not merged, not deployed)
+An unattended scheduled run (9:31 PM CT) on Shane's request in chat on 2026-12-01: (A) an independent post-merge review of
+PR #12, with fixes, then (B) the portfolio pack. Both branches were cut from `main` at `6751ab6`. PR #10, PR #11 and their
+branches, `design/dux` and `main` were not touched. Decisions: part A D-210 to D-212 (on PR #15), part B D-213 and D-214
+(here). Both add rows at the same place in `decisions.md`, so whichever merges second needs a trivial merge there.
+
+- **Review verdict (part A):** no must-fix, 5 should-fix, 6 nits. The full review is the comment on #12, posted
+  2026-12-02. Fixes are in **draft PR #15** "Knotwork: fixes from the post-merge review of #12" (no migration):
+  - no "Move the date" tab after the day;
+  - "1 task done";
+  - greeting tests that can catch "Dear The …" again;
+  - under reduce-motion, a fresh upload waits for the 20 s change;
+  - the settings list inside `<main>`;
+  - the decision card takes focus.
+
+  Left for Shane: "1 kids" in the brief (D-211) and the nits (D-212).
+- **Pack (part B, docs only):**
+  - `docs/DEMO.md`: 17 stops, each with a route, a seeded user and a Playwright test;
+  - `docs/BRIEF.md`;
+  - `docs/LINKEDIN_DRAFTS.md`: two drafts on D-12 and D-33, drafted and unposted;
+  - `docs/COST.md`: measured figures only, plus caps labelled as limits;
+  - `docs/RELEASE_NOTES.md`: every entry not deployed, every PR and commit checked with `gh api` and `git`.
+- **Claims checked:** one fresh agent checked roughly 240 claims across the five docs against the code, tests,
+  decisions, git and GitHub.
+  - 6 were wrong, and all six were fixed: CI history on `main`, the threshold's direction (a draft and the brief), the
+    classifier's default, and the CI wording in DEMO.
+  - 2 were unverifiable, and both were reworded: the source of the 245-couple figure, and a user-behaviour line in a
+    draft.
+  - 9 nits were fixed.
+- **Not verified:**
+  - no DEMO stop has been clicked through by Shane;
+  - real phones and screen readers;
+  - Neon's role figure was not re-checked;
+  - the format references (countersign, truckroll) could not be read from this session (D-213).
+- **Found on the way (D-214):** the template's action harness timed out at its 180 s on `main` (`6751ab6`, first
+  `ci (off)` attempt; green on re-run). It did the same on PR #15's first CI run (`ci (enforce)`). No gate was changed.
+- **Gate (sandbox, PR #15):**
+  - passed: lint 0, typecheck clean, build OK, Playwright 58 passed, pytest 132 passed;
+  - vitest: 1596 passed / 66 skipped / 2 failed, both in the harness file, which timed out at 180 s.
+  - The PR bodies have the commands and the CI results.
+- **You:**
+  1. Re-run the failed CI job on #15 if it is still red (harness timeout, D-214), then decide D-214: patch the 180 s
+     limit here or upstream.
+  2. Read the review comment on #12, and decide D-211 and D-212.
+  3. Click through `docs/DEMO.md`.
+  4. Read `docs/BRIEF.md`.
+  5. Edit the two LinkedIn drafts. Fill or cut the bracketed lines.
+
 ## ▶ 2026-12-01 (latest): Shane's answers to PRD DUX-1 to DUX-8, built on branch `design/dux` (draft PR, not merged, not deployed)
 Shane answered the eight design-review questions in chat, one at a time (all eight: the recommended option), and said
 to build them. Stacked on `design/round-2` (his choice; round 2's D-173 to D-184 come with it) with `main` merged in.
