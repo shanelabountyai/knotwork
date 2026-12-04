@@ -95,4 +95,10 @@ export async function seedApp(org: { orgId: string; userId: string }, key: 'a' |
 
 // CLONE-OWNED. The clone's models with no orgId column, i.e. outside tenancy and RLS on purpose (INV-42, v1.7.0). Name
 // each one with a comment saying why; a model without orgId that is not here (or in core's list) fails INV-42.
-export const GLOBAL_MODELS: readonly string[] = [];
+export const GLOBAL_MODELS: readonly string[] = [
+  // Knotwork, a Postgres login per partner (plan PR #10, step 4; D-228). Both belong to a PERSON, like the template's
+  // RecoveryCode: one login per person however many weddings they are a partner of, so neither can carry an orgId.
+  // Both hold ciphertext only, are read and written by `ctx.userId`, and go with the account (ON DELETE CASCADE).
+  'PartnerCredential', // a partner's database password wrapped under one of their passkeys
+  'PartnerEnrolment', // the same password sealed to the operator's public key, until the operator approves
+];

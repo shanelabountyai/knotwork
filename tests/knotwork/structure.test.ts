@@ -65,10 +65,12 @@ describe('rule 1: all deadlines derive from the anchor (no free-floating dates)'
     // (unit, every) and the days it was done, and when it is next due is computed on read (lifeadmin/recurrence.ts).
     'Wedding.modeChangedAt': 'a date of fact: when the workspace last switched mode (D-143)',
     'RecurringTask.createdAt': 'row timestamp', 'RecurringDone.doneOn': 'a date of fact: the day the task was done', 'RecurringDone.createdAt': 'row timestamp',
+    // A Postgres login per partner (plan PR #10, step 4): no deadline of any kind. When the operator approved is a date of fact.
+    'PartnerCredential.createdAt': 'row timestamp', 'PartnerEnrolment.createdAt': 'row timestamp', 'PartnerEnrolment.decidedAt': 'a date of fact: when the operator approved the enrolment',
   };
 
-  it('finds the clone\'s forty-six models', () => {
-    expect(models.map((m) => m.name)).toHaveLength(46); // twenty from Phases 1 and 2, three for gifting, five for photos and attachments, four for funding (P1-2), three for the gift log and store items (P1-3, P1-8), three for name changes (P1-4), three for contingency plans (P1-6), three for the seating chart (P1-5), two for recurring household tasks (Phase 5)
+  it('finds the clone\'s forty-eight models', () => {
+    expect(models.map((m) => m.name)).toHaveLength(48); // twenty from Phases 1 and 2, three for gifting, five for photos and attachments, four for funding (P1-2), three for the gift log and store items (P1-3, P1-8), three for name changes (P1-4), three for contingency plans (P1-6), three for the seating chart (P1-5), two for recurring household tasks (Phase 5) Two more, which belong to a person and not a workspace: a partner's signing passkeys and their enrolment (plan PR #10, step 4).
   });
   it('a recurring task stores a rule and its done days, never a due day (rule 1 extended to recurrence)', () => {
     const task = models.find((m) => m.name === 'RecurringTask')!.body;
@@ -320,7 +322,8 @@ describe('rule 4: uploads are hostile input: one pipeline, and nothing else read
     }
     // A route under the signed-in tree that takes a POST and is not on the list would be a second way in.
     const posts = globSync('src/app/{o,r,p}/**/route.{ts,tsx}', { cwd: ROOT }).sort().filter((f) => /export async function POST\b/.test(read(f)));
-    expect(posts).toEqual([UPLOAD_ROUTES[0]!, UPLOAD_ROUTES[1]!, 'src/app/r/[token]/gifts/claim/route.ts', 'src/app/r/[token]/gifts/contribute/route.ts', 'src/app/r/[token]/respond/route.ts', 'src/app/r/[token]/stop/confirm/route.ts']); // the last takes no body (Phase 5)
+    // One more since the per-person logins (plan PR #10, step 4): the localhost-only signing relay, which takes JSON, never a file, and is a 404 off localhost (its own block below).
+    expect(posts).toEqual(['src/app/o/[org]/wedding/signing/relay/route.ts', UPLOAD_ROUTES[0]!, UPLOAD_ROUTES[1]!, 'src/app/r/[token]/gifts/claim/route.ts', 'src/app/r/[token]/gifts/contribute/route.ts', 'src/app/r/[token]/respond/route.ts', 'src/app/r/[token]/stop/confirm/route.ts']); // the last takes no body (Phase 5)
   });
   it('the pipeline is sniff, cap, decode, re-encode, inspect: in that order, in one function', () => {
     const text = strip(read(PROCESS));
@@ -584,5 +587,64 @@ describe('the photo classifier: local, advisory, on processed images', () => {
     expect(addPhoto).toMatch(/const status = startStatus\(event\.mode, advice\);/);
     expect(store.replace(addPhoto, '').replace(/^import [^\n]*$/gm, '')).not.toMatch(/advice|suggestion: (?!true)|suggestion[A-Z]\w*: (?!true)/); // outside the ingest nothing writes it; the console only selects it
     expect(strip(read('src/lib/knotwork/photos/classifier.ts'))).toMatch(/return advice\?\.suggestion === 'hold' \? 'pending' : status;/);
+  });
+});
+
+describe('a Postgres login per partner (plan PR #10, step 4): the app holds no power over a login', () => {
+  const strip = (text: string) => text.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '');
+  const RELAY = 'src/lib/knotwork/signing/relay.ts';
+  const ROUTE = 'src/app/o/[org]/wedding/signing/relay/route.ts';
+
+  it('nothing in src/ creates, alters or drops a role, names the private schema or the provisioner, or reads an operator credential', () => {
+    expect(filesWith(/\b(CREATE|ALTER|DROP)\s+(ROLE|USER)\b/i)).toEqual([]);
+    expect(filesWith(/knotwork_private|partner_role|consent_signature/)).toEqual([]);
+    expect(filesWith(/knotwork_provisioner|KNOTWORK_PROVISIONER|KNOTWORK_OWNER_URL|KNOTWORK_OPERATOR_KEY/)).toEqual([]);
+    expect(filesWith(/scripts\/knotwork\/operator|operator\/(lib|cli|dev-key)/)).toEqual([]);
+    // The operator's private key never has a reason to be imported under src/: only the scripts and the tests open a sealed password.
+    expect(filesWith(/\b(openSealed|importOperatorPrivateKey)\(/).filter((f) => f !== 'src/lib/knotwork/signing/crypto.ts')).toEqual([]);
+  });
+
+  it('the only partner-login call in src/ is knotwork_sign, and only the relay makes it; the relay is the only file with a connection of its own', () => {
+    expect(filesWith(/knotwork_sign\b/)).toEqual([RELAY]);
+    expect(filesWith(/\bpg\.(Client|Pool)\b|from 'pg'/).filter((f) => !f.startsWith('src/core/') && !f.startsWith('src/modules/'))).toEqual([RELAY]);
+    const text = strip(read(RELAY));
+    // Allowed or not is decided before the body (the password) is read, and the login and workspace never come from the body.
+    expect(text.indexOf('if (!relayAllowed(databaseUrl, e) || !who.isPartner) return { status: 404 };')).toBeGreaterThan(-1);
+    expect(text.indexOf('if (!relayAllowed(databaseUrl, e)')).toBeLessThan(text.indexOf('readBody()'));
+    expect(text).toMatch(/user: partnerRoleName\(who\.userId\)/);
+    expect(text).toMatch(/\[input\.action, who\.orgId, input\.requestId, input\.digest\]/);
+    expect(text).not.toMatch(/input\.(userId|orgId|role|user)\b/);
+    expect(text).not.toMatch(/console\.|logChange|audit\(/); // the password is not logged or stored
+  });
+
+  it('the relay route is signed-in first, same-origin, and passes the real database URL and environment to the guard', () => {
+    const text = strip(read(ROUTE));
+    expect(text).toMatch(/export async function POST\(req: Request, \{ params \}: \{ params: Promise<\{ org: string \}> \}\) \{\n  const ctx = await requireOrg\(\(await params\)\.org\);\n  if \(!isSameOrigin\(req\.headers\)\) return new NextResponse\('Forbidden', \{ status: 403 \}\);/);
+    expect(text).toMatch(/await relay\(env\.DATABASE_URL, process\.env, \{ userId: ctx\.userId, orgId: ctx\.orgId, isPartner: isPartner\(ctx\.role\) \}, \(\) => req\.json\(\)\)/);
+    const guard = strip(read('src/lib/knotwork/signing/relay-guard.ts'));
+    expect(guard).toMatch(/const LOCAL_HOSTS: readonly string\[\] = \['localhost', '127\.0\.0\.1'\];/);
+    expect(guard).toMatch(/if \(e\.VERCEL \|\| e\.VERCEL_ENV\) return false;/);
+    expect(guard).not.toMatch(/local-guard|assertLocalOrAllowed|neon|includes\('localhost'\)|startsWith|endsWith/); // a literal match on the parsed host, not the template's cloud-name list
+  });
+
+  it('the page keeps what is secret in the browser: the server action and store take ciphertext only', () => {
+    const action = strip(read('src/app/o/[org]/wedding/signing/actions.ts'));
+    const store = strip(read('src/lib/knotwork/signing/store.ts'));
+    for (const text of [action, store]) expect(text).not.toMatch(/password|fingerprint|unwrapKey|openSealed|passwordOf|\bprf\b/i);
+    expect(action).toMatch(/need\(await loadWho\(tx, ctx\), 'consent\.propose'\);/);
+    // The two key constants are in the client bundle; the server sends only which one applies.
+    const page = strip(read('src/app/o/[org]/wedding/signing/page.tsx'));
+    expect(page).toMatch(/keyMode=\{enrolmentKey\(local\)\.mode\}/);
+    expect(page).not.toMatch(/publicKey|OPERATOR_PUBLIC_KEY/);
+    const panel = strip(read('src/app/o/[org]/wedding/signing/panel.tsx'));
+    expect(panel).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie/); // the password is never put in browser storage
+    // The public development key is used only on a page served from localhost, whatever the server says.
+    expect(panel).toMatch(/p\.keyMode === 'dev' && LOCAL_HOSTS\.includes\(window\.location\.hostname\) \? DEV_OPERATOR_PUBLIC_KEY : null/);
+  });
+
+  it('nothing is required yet: no designated action asks for a signature, and the consent module is unchanged by this step', () => {
+    for (const f of ['src/lib/knotwork/consent/store.ts', 'src/lib/knotwork/consent/execute.ts', 'src/lib/knotwork/consent/machine.ts', 'src/app/o/[org]/wedding/actions.ts']) expect(read(f), f).not.toMatch(/knotwork_sign|request_digest|signing\/|signingDevice|passkey/i);
+    const migrations = globSync('prisma/migrations/*/migration.sql', { cwd: ROOT }).map(read).join('\n').replace(/--[^\n]*/g, '');
+    expect(migrations).not.toMatch(/ConsentRequest_proven_actor/); // plan step 5, after the hosting spikes (D-217)
   });
 });

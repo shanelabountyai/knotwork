@@ -33,6 +33,8 @@ model User {
   ssoSubjects      SsoSubject[] // sso
   assignedTasks    Task[] // app
   helperGrants     HelperGrant[] // app
+  partnerCredentials PartnerCredential[] // app
+  partnerEnrolment PartnerEnrolment? // app
 }
 
 /// Magic-link token. Only sha256 stored; single use; 15 min.
