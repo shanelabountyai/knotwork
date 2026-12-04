@@ -8,7 +8,7 @@ import pg from 'pg';
 //   3. a vendor-scope change raises a re-confirmation flag, which shows on the dashboard and clears when acknowledged
 // Two real browser sessions: Juniper and Rowan, the two partners of the seeded synthetic couple.
 const ORG = '/o/juniper-rowan';
-const db = new pg.Pool({ connectionString: process.env.DATABASE_URL_SYSTEM ?? process.env.DATABASE_URL, max: 1 });
+const db = new pg.Pool({ connectionString: process.env.TEST_OWNER_URL || (process.env.DATABASE_URL_SYSTEM ?? process.env.DATABASE_URL), max: 1 });
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (d: string, n: number) => day(new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000));

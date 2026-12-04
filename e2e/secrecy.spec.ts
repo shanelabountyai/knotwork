@@ -8,7 +8,7 @@ import pg from 'pg';
 //   3. Juniper proposes booking it: the proposal reveals it, and Rowan sees what he is asked to approve.
 //   4. Hazel, linked to her family's pledge, sees what it paid for and nothing else of the budget.
 const ORG = '/o/juniper-rowan';
-const db = new pg.Pool({ connectionString: process.env.DATABASE_URL_SYSTEM ?? process.env.DATABASE_URL, max: 1 });
+const db = new pg.Pool({ connectionString: process.env.TEST_OWNER_URL || (process.env.DATABASE_URL_SYSTEM ?? process.env.DATABASE_URL), max: 1 });
 
 let juniper: Page;
 let rowan: Page;

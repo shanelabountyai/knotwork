@@ -10,7 +10,7 @@ import pg from 'pg';
 //   3. The photo classifier's local stub (seeded on the Reception wall) shows its suggestion and reason to the
 //      moderator, and advice only.
 const ORG = '/o/juniper-rowan';
-const db = new pg.Pool({ connectionString: process.env.DATABASE_URL_SYSTEM ?? process.env.DATABASE_URL, max: 1 });
+const db = new pg.Pool({ connectionString: process.env.TEST_OWNER_URL || (process.env.DATABASE_URL_SYSTEM ?? process.env.DATABASE_URL), max: 1 });
 let juniper: Page;
 
 async function signIn(browser: Browser, email: string): Promise<Page> {

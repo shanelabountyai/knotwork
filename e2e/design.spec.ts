@@ -5,7 +5,7 @@ import pg from 'pg';
 // The design pass (docs/DESIGN_SYSTEM.md, docs/design/HANDOFF.md): the current tab is marked, the skip link reaches the
 // page, nothing scrolls sideways at 390 px in either scheme, and the two-key state reads in words on Approvals.
 const ORG = '/o/juniper-rowan';
-const db = new pg.Pool({ connectionString: process.env.DATABASE_URL_SYSTEM ?? process.env.DATABASE_URL, max: 1 });
+const db = new pg.Pool({ connectionString: process.env.TEST_OWNER_URL || (process.env.DATABASE_URL_SYSTEM ?? process.env.DATABASE_URL), max: 1 });
 
 async function signIn(browser: Browser, email: string, opts: Parameters<Browser['newContext']>[0] = {}): Promise<Page> {
   const page = await (await browser.newContext(opts)).newPage();

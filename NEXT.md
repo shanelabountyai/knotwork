@@ -1,5 +1,38 @@
 # NEXT
 
+## ▶ 2026-12-03 (latest): per-person database logins, step 6: the owner URL out of the running app (branch `per-person-db/step-6-owner-url-out`, draft PR, not merged, not deployed)
+Unattended run on Shane's instruction (chat, 2026-12-03 9:30 AM CT; re-queued about 10:10 PM CT). No questions asked.
+Cut from `main` at `6751ab6`. PRs #10, #15 and #16 were not touched. Decisions D-245 to D-249 (this PR's range is
+D-245 to D-254). Plan: PR #10, section 6 and section 7 step 6. Independent of steps 3 and 4. **No migration, no app
+code and no template-owned file changed.**
+
+- **The shape:** the app's system login becomes `app_sys` (`BYPASSRLS`, owns nothing) instead of the owner;
+  `DIRECT_URL` is not in the app's environment; migrations and role setup run as the owner from the operator's
+  machine. A login that owns nothing cannot switch off a trigger, so every guard binds it.
+- **Built:** `scripts/knotwork/operator/app-roles.ts` (+ `app-roles-lib.ts`): makes `app_rw` and `app_sys`, applies
+  grants, refuses unless both are fit to run as; `--check`, `--rotate`. `PRODUCTIONIZE.md`: "The database on Neon:
+  which URL goes where".
+- **CI:** a third leg, `shipped` (D-247), beside `off` and `enforce`, which are unchanged. It runs the suite and
+  Playwright with `app_rw` and `app_sys` and an empty `DIRECT_URL`. One template-owned test file is left out of that
+  leg only (`inv-19`: its TRUNCATE test needs a login that may truncate); its other test runs there by name.
+- **Tests:** `tests/knotwork/runtime-roles.test.ts` (11). The tests' owner-only statements (TRUNCATE, DISABLE
+  TRIGGER, a probe role) and the e2e fixture pools now use `TEST_OWNER_URL` when it is set (D-246); no assertion
+  changed. Nothing deleted, skipped or weakened.
+- **Verified here, Postgres 17.12 only:** with `app_sys` as the system URL, no `asSystem` path needed table
+  ownership (D-247). **Not verified: anything on Neon**, above all spike N2 (may the owner create a `BYPASSRLS`
+  login in SQL?). If N2 fails, this step cannot ship on Neon as written and comes back to you.
+- **N2's second half on Neon** (the plan: "the enforce suite passes with it as the system URL"), by hand, on a
+  scratch Neon branch, after N2's script passes: `prisma migrate deploy` as the owner; `app-roles.ts` as in
+  `PRODUCTIONIZE.md`; then `ALLOW_CLOUD_DB=1 RLS_MODE=enforce KNOTWORK_REQUIRE_SHIPPED=1 DATABASE_URL=<app_rw>
+  DATABASE_URL_SYSTEM=<app_sys> TEST_OWNER_URL=<owner> DIRECT_URL= AUTH_SECRET=<any 32+ characters>
+  APP_URL=http://localhost:8400 npx vitest run --exclude tests/invariants/inv-19-audit-append-only.test.ts`. The
+  database must be named `…_test` (the test helpers empty every table, and the audit log refuses that elsewhere).
+  It empties that database: scratch branch only. Not run by anyone yet.
+- **Gate and CI:** in the PR body, per check.
+- **You:** (1) run the spikes (`docs/knotwork/SPIKES.md`, on the step-2 PR); N2 decides this step. (2) Review and
+  merge this PR yourself (it changes the database's roles and CI). (3) If you merge this and step 4, add
+  `KNOTWORK_PROVISIONER_URL` to the `shipped` leg for the seed's demo logins (D-248).
+
 ## ▶ 2026-12-01 (latest): Shane's answers to PRD DUX-1 to DUX-8, built on branch `design/dux` (draft PR, not merged, not deployed)
 Shane answered the eight design-review questions in chat, one at a time (all eight: the recommended option), and said
 to build them. Stacked on `design/round-2` (his choice; round 2's D-173 to D-184 come with it) with `main` merged in.

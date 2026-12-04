@@ -5,9 +5,13 @@ import { dbSystem as db } from '@/core/db/system'; // fixtures run as the owner 
 import { createSession, SESSION_COOKIE } from '@/core/auth/session';
 import { confirmTotp, enrolTotp } from '@/core/auth/totp';
 import { jar } from './next';
+import { dbOwner } from './owner';
 
 afterEach(() => advanceClock(0));
-afterAll(() => db.$disconnect());
+afterAll(async () => {
+  await db.$disconnect();
+  if (dbOwner !== db) await dbOwner.$disconnect();
+});
 
 let tables: string[] | undefined;
 /** Every table but Prisma's own, so a clone's tables are covered with no registration. */
@@ -16,9 +20,9 @@ export const allTables = async () =>
     await db.$queryRaw<{ t: string }[]>`SELECT tablename AS t FROM pg_tables WHERE schemaname = current_schema() AND tablename <> '_prisma_migrations' ORDER BY 1`
   ).map((r) => r.t));
 
-/** Empties every table. TRUNCATE skips AuditEvent's append-only row trigger (INV-19). */
+/** Empties every table. TRUNCATE skips AuditEvent's append-only row trigger (INV-19). As the owner: TRUNCATE is not among the app logins' grants (Knotwork D-246). */
 export async function resetAuthTables() {
-  await db.$executeRawUnsafe(`TRUNCATE ${(await allTables()).map((t) => `"${t}"`).join(', ')} CASCADE`);
+  await dbOwner.$executeRawUnsafe(`TRUNCATE ${(await allTables()).map((t) => `"${t}"`).join(', ')} CASCADE`);
 }
 
 export const makeUser = (email = 'ada@example.test') => db.user.create({ data: { email } });

@@ -12,7 +12,7 @@ import pg from 'pg';
 //      moderates photos, sees the anniversary and the album and nothing of the couple's own.
 //   4. And back: Wren proposes planning mode, Sage approves, and the planning overview returns.
 const ORG = '/o/sage-wren';
-const db = new pg.Pool({ connectionString: process.env.DATABASE_URL_SYSTEM ?? process.env.DATABASE_URL, max: 1 });
+const db = new pg.Pool({ connectionString: process.env.TEST_OWNER_URL || (process.env.DATABASE_URL_SYSTEM ?? process.env.DATABASE_URL), max: 1 });
 let sage: Page;
 let wren: Page;
 
