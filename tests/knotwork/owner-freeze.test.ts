@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import pg from 'pg';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { setRole } from '@/app/o/[org]/settings/members/actions';
 import { approveRequest, addVendor, createWedding, proposeBooking } from '@/app/o/[org]/wedding/actions';
 import { now } from '@/core/clock';
@@ -85,10 +86,10 @@ describe('a paired wedding: nobody else becomes a partner', () => {
     const other = await makeOrg('freeze-other');
     const olive = (await addMember(other.id, 'owner', 'olive@example.test')).id;
     await expect(sql(`UPDATE "Membership" SET "orgId" = '${other.id}' WHERE "orgId" = '${c.orgId}' AND "userId" = '${c.b}'`)).rejects.toThrow(MOVED);
-    await expect(sql(`UPDATE "Membership" SET "orgId" = '${c.orgId}' WHERE "orgId" = '${other.id}' AND "userId" = '${olive}'`)).rejects.toThrow(FULL);
+    await expect(sql(`UPDATE "Membership" SET "orgId" = '${c.orgId}' WHERE "orgId" = '${other.id}' AND "userId" = '${olive}'`)).rejects.toThrow(MOVED);
     // a helper row of another workspace re-pointed here AND promoted in one statement
     const pip = (await addMember(other.id, 'member', 'pip@example.test')).id;
-    await expect(sql(`UPDATE "Membership" SET "orgId" = '${c.orgId}', "role" = 'owner' WHERE "orgId" = '${other.id}' AND "userId" = '${pip}'`)).rejects.toThrow(FULL);
+    await expect(sql(`UPDATE "Membership" SET "orgId" = '${c.orgId}', "role" = 'owner' WHERE "orgId" = '${other.id}' AND "userId" = '${pip}'`)).rejects.toThrow(MOVED);
     expect(await owners(c.orgId)).toEqual([c.a, c.b].sort());
   });
 
@@ -170,6 +171,96 @@ describe('a workspace and its wedding', () => {
   });
 });
 
+// Found by the independent review of this change (D-224), each reproduced there before the fix.
+describe('the review\'s findings', () => {
+  const url = (process.env.DIRECT_URL || process.env.DATABASE_URL_SYSTEM || process.env.DATABASE_URL)!;
+  const opened: pg.Client[] = [];
+  const session = async () => {
+    const cl = new pg.Client({ connectionString: url });
+    await cl.connect();
+    opened.push(cl);
+    return cl;
+  };
+  afterAll(async () => {
+    for (const cl of opened) await cl.end().catch(() => {});
+  });
+  const ownerRow = `INSERT INTO "Membership" ("orgId", "userId", "role", "updatedAt") VALUES ($1, $2, 'owner', now())`;
+  const STALE = /could not serialize access due to concurrent update/;
+
+  it('a REPEATABLE READ transaction whose snapshot is older than the wedding cannot add an owner by it (a row lock alone let it through)', async () => {
+    await resetAuthTables();
+    const org = await makeOrg('freeze-stale-a');
+    const a = (await addMember(org.id, 'owner', 'ash@example.test')).id;
+    const [b, m] = [await newUser('birch@example.test'), await newUser('mallory@example.test')];
+    const stale = await session();
+    await stale.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    await stale.query('SELECT count(*) FROM "Org"'); // the snapshot: one owner, no wedding
+    await as(a);
+    await ok(createWedding(org.slug, { title: 'Ash', date: date(), timeZone: '' }));
+    await insertOwner(org.id, b); // paired
+    await expect(stale.query(ownerRow, [org.id, m])).rejects.toThrow(STALE);
+    await stale.query('ROLLBACK');
+    expect(await owners(org.id)).toEqual([a, b].sort());
+  });
+
+  it('nor can a wedding be created from a snapshot older than a third owner', async () => {
+    await resetAuthTables();
+    const org = await makeOrg('freeze-stale-b');
+    const a = (await addMember(org.id, 'owner', 'ash@example.test')).id;
+    await addMember(org.id, 'owner', 'birch@example.test');
+    const m = await newUser('mallory@example.test');
+    const stale = await session();
+    await stale.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    await stale.query('SELECT count(*) FROM "Org"'); // the snapshot: two owners, no wedding
+    await insertOwner(org.id, m); // allowed: there is no wedding yet
+    await expect(stale.query(`INSERT INTO "Wedding" ("id", "orgId", "title", "date", "createdById", "updatedAt") VALUES (gen_random_uuid(), $1, 'stale', current_date + 300, $2, now())`, [org.id, a])).rejects.toThrow(STALE);
+    await stale.query('ROLLBACK');
+    expect(await db.wedding.findUnique({ where: { orgId: org.id } })).toBeNull();
+  });
+
+  it('an owner row never changes workspace, wedding or not: so a second owner cannot arrive past the latch', async () => {
+    const s = await solo();
+    const other = await makeOrg('freeze-no-wedding-move');
+    const olive = (await addMember(other.id, 'owner', 'olive@example.test')).id;
+    await expect(sql(`UPDATE "Membership" SET "orgId" = '${s.orgId}' WHERE "orgId" = '${other.id}' AND "userId" = '${olive}'`)).rejects.toThrow(MOVED); // into a never-paired wedding
+    await expect(sql(`UPDATE "Membership" SET "orgId" = '${other.id}' WHERE "orgId" = '${s.orgId}' AND "userId" = '${s.a}'`)).rejects.toThrow(MOVED); // out of one
+    const third = await makeOrg('freeze-no-wedding-third');
+    await expect(sql(`UPDATE "Membership" SET "orgId" = '${third.id}' WHERE "orgId" = '${other.id}' AND "userId" = '${olive}'`)).rejects.toThrow(MOVED); // between two workspaces with no wedding
+    await sql(`UPDATE "Membership" SET "orgId" = '${third.id}' WHERE "orgId" = '${s.orgId}' AND "userId" = '${s.helper}'`); // a helper's row is not an owner row
+    expect((await wedding(s.orgId)).pairedAt).toBeNull();
+    expect(await owners(s.orgId)).toEqual([s.a]);
+  });
+
+  it('under row-level security the rule cannot be shown the wrong workspace: the setting flipped inside the statement changes nothing', async () => {
+    const c = await makeWedding(date());
+    const other = await makeOrg('freeze-rls-other');
+    const role = `kwfreeze_${(await db.$queryRaw<{ d: string }[]>`SELECT current_database() AS d`)[0]!.d}`.replace(/[^a-z0-9_]/gi, '_').slice(0, 63);
+    const own = await session();
+    await own.query(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${role}') THEN CREATE ROLE "${role}" NOLOGIN NOBYPASSRLS NOSUPERUSER; END IF; END $$`);
+    await own.query(`GRANT "${role}" TO CURRENT_USER; GRANT USAGE ON SCHEMA public TO "${role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${role}"`);
+    try {
+      await own.query('BEGIN');
+      await own.query(`SELECT set_config('app.org_id', $1, true)`, [c.orgId]);
+      await own.query(`SET LOCAL ROLE "${role}"`);
+      // USING sees this workspace; the SET expression flips the setting before the trigger runs; WITH CHECK then passes for the other.
+      await expect(own.query(`UPDATE "Membership" SET "orgId" = $2::uuid, "updatedAt" = now() + (length(set_config('app.org_id', $2::text, true)) * 0) * interval '1 second' WHERE "orgId" = $1::uuid AND "userId" = $3::uuid`, [c.orgId, other.id, c.b])).rejects.toThrow(MOVED);
+    } finally {
+      await own.query('ROLLBACK');
+      await own.query(`DROP OWNED BY "${role}"; DROP ROLE "${role}"`);
+    }
+    expect(await owners(c.orgId)).toEqual([c.a, c.b].sort());
+  });
+
+  it('writing a partner\'s own row again (an upsert) is nobody arriving', async () => {
+    const c = await makeWedding(date());
+    await sql(`INSERT INTO "Membership" ("orgId", "userId", "role", "updatedAt") VALUES ('${c.orgId}', '${c.b}', 'owner', now()) ON CONFLICT ("orgId", "userId") DO UPDATE SET "role" = 'owner', "updatedAt" = now()`);
+    await sql(`INSERT INTO "Membership" ("orgId", "userId", "role", "updatedAt") VALUES ('${c.orgId}', '${c.b}', 'owner', now()) ON CONFLICT DO NOTHING`);
+    // ... and a helper is still not promoted by one
+    await expect(sql(`INSERT INTO "Membership" ("orgId", "userId", "role", "updatedAt") VALUES ('${c.orgId}', '${c.helper}', 'owner', now()) ON CONFLICT ("orgId", "userId") DO UPDATE SET "role" = 'owner'`)).rejects.toThrow(FULL);
+    expect(await owners(c.orgId)).toEqual([c.a, c.b].sort());
+  });
+});
+
 describe('the triggers are what refuses (D-197\'s method)', () => {
   it('with Membership_owner_freeze off, every membership attack goes through', async () => {
     const c = await makeWedding(date());
@@ -180,6 +271,10 @@ describe('the triggers are what refuses (D-197\'s method)', () => {
       await insertOwner(c.orgId, mallory); // a third owner
       await sql(`UPDATE "Membership" SET "role" = 'owner' WHERE "orgId" = '${c.orgId}' AND "userId" = '${c.helper}'`); // a fourth, by promotion
       await sql(`UPDATE "Membership" SET "userId" = '${nora}' WHERE "orgId" = '${c.orgId}' AND "userId" = '${c.b}'`); // a partner row re-pointed
+      const other = await makeOrg('freeze-off-other');
+      const olive = (await addMember(other.id, 'owner', 'olive@example.test')).id;
+      await sql(`UPDATE "Membership" SET "orgId" = '${c.orgId}' WHERE "orgId" = '${other.id}' AND "userId" = '${olive}'`); // another workspace's owner row moved in
+      await sql(`DELETE FROM "Membership" WHERE "orgId" = '${c.orgId}' AND "userId" = '${olive}'`);
     } finally {
       await sql('ALTER TABLE "Membership" ENABLE TRIGGER "Membership_owner_freeze"');
     }
@@ -219,7 +314,5 @@ describe('the migration (D-196, D-209)', () => {
     ]);
     const triggers = await db.$queryRaw<{ tgname: string; tgenabled: string }[]>`SELECT tgname, tgenabled::text FROM pg_trigger WHERE tgname IN ('Membership_owner_freeze', 'Wedding_owner_freeze') ORDER BY 1`;
     expect(triggers).toEqual([{ tgname: 'Membership_owner_freeze', tgenabled: 'O' }, { tgname: 'Wedding_owner_freeze', tgenabled: 'O' }]);
-    // BEFORE INSERT triggers fire in name order: the freeze runs after the wedding is (or is not) born paired.
-    expect('Wedding_born_paired' < 'Wedding_owner_freeze').toBe(true);
   });
 });
