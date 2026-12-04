@@ -8,7 +8,7 @@ import { DEV_OPERATOR_PUBLIC_KEY } from '@/lib/knotwork/signing/operator-key';
 import { devOperatorKey } from '../../scripts/knotwork/operator/dev-key';
 import { enrol, ensureProvisioner, PROVISIONER } from '../../scripts/knotwork/operator/lib';
 
-export const OWNER_URL = (process.env.DIRECT_URL || process.env.DATABASE_URL_SYSTEM || process.env.DATABASE_URL)!;
+export const OWNER_URL = (process.env.TEST_OWNER_URL || process.env.DIRECT_URL || process.env.DATABASE_URL_SYSTEM || process.env.DATABASE_URL)!; // TEST_OWNER_URL: where the app's system login is not the owner (plan section 6)
 /** Test-only, and public: the provisioner of a throwaway test server. */
 export const PROVISIONER_PASSWORD = 'knotwork-test-provisioner-password-0123456789';
 

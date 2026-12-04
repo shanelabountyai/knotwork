@@ -9,7 +9,7 @@ import pg from 'pg';
 // refusals: an authenticator with no PRF (answer 2), and a helper. And the demo couple's public logins (Q7).
 // The owner connection is the migration URL, as in the other specs; here it also stands in for the operator's
 // provisioner (SPIKES.md, N1's fallback: the operator's scripts take the owner's URL).
-const OWNER_URL = (process.env.DIRECT_URL || process.env.DATABASE_URL_SYSTEM || process.env.DATABASE_URL)!;
+const OWNER_URL = (process.env.TEST_OWNER_URL || process.env.DIRECT_URL || process.env.DATABASE_URL_SYSTEM || process.env.DATABASE_URL)!;
 const db = new pg.Pool({ connectionString: OWNER_URL, max: 1 });
 const SLUG = 'signing-e2e';
 const ORG = `/o/${SLUG}`;
