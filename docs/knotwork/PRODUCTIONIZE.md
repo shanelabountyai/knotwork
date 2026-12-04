@@ -134,8 +134,10 @@ ALLOW_CLOUD_DB=1 KNOTWORK_OWNER_URL='<owner url, direct>' \
 ALLOW_CLOUD_DB=1 KNOTWORK_OWNER_URL='<owner url, direct>' npx tsx scripts/knotwork/operator/app-roles.ts --check
 ```
 
-Step 2 refuses, and says why, if either login is a superuser, can create roles, owns anything or is a member of
-another role, and if the host will not create `app_sys` with `BYPASSRLS` (that is spike N2 failing: the system URL
+Step 2 refuses, and says why, if either login is a superuser, can create roles or databases, owns a table,
+function, type, schema or the database, is a member of another role, may create objects, holds TRUNCATE, TRIGGER
+or REFERENCES on a table, may set a server parameter, or may write the migration history; `--check` looks for the
+same things. It is a list of the ways found so far, not a proof that there is no other. It also refuses if the host will not create `app_sys` with `BYPASSRLS` (that is spike N2 failing: the system URL
 cannot leave the owner on that host, and that decision comes back to Shane). Run step 2 again after a later
 migration; `--rotate` changes both passwords. Never make these two logins in the Neon console or with the Neon API:
 roles made there join `neon_superuser`.

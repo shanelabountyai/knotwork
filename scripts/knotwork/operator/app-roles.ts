@@ -6,7 +6,7 @@
 // --check changes nothing: it only reports whether the two logins are fit to run as (no passwords needed).
 // Then, in the app's environment: DATABASE_URL = app_rw through the pooler, DATABASE_URL_SYSTEM = app_sys through the
 // pooler, RLS_MODE=enforce, and NO DIRECT_URL. The owner's URL stays with you (docs/knotwork/PRODUCTIONIZE.md).
-import { connect, DEFAULT_ROLES, ensureAppRoles, RoleRefusal, runtimeRoleProblems } from './app-roles-lib';
+import { appRoleProblems, connect, DEFAULT_ROLES, ensureAppRoles, RoleRefusal } from './app-roles-lib';
 
 const flags = new Set(process.argv.slice(2));
 const unknown = [...flags].filter((f) => !['--rotate', '--check'].includes(f));
@@ -17,9 +17,9 @@ try {
   if (!url) throw new RoleRefusal('Set KNOTWORK_OWNER_URL to the database owner\'s connection string. Keep it in your shell, not in a file in the repository.');
   c = await connect(url);
   if (flags.has('--check')) {
-    const problems = await runtimeRoleProblems(c, [DEFAULT_ROLES.rw, DEFAULT_ROLES.sys]);
+    const problems = await appRoleProblems(c, DEFAULT_ROLES);
     if (problems.length) throw new RoleRefusal(`Not fit to run as:\n- ${problems.join('\n- ')}`);
-    console.log(`${DEFAULT_ROLES.rw} and ${DEFAULT_ROLES.sys}: no superuser, no CREATEROLE, own nothing, members of nothing.`);
+    console.log(`${DEFAULT_ROLES.rw} and ${DEFAULT_ROLES.sys}: fit to run as (no superuser, no CREATEROLE, own nothing, members of nothing, no way round a trigger; only ${DEFAULT_ROLES.sys} crosses row-level security).`);
   } else {
     const [rw, sys] = [process.env.KNOTWORK_APP_RW_PASSWORD, process.env.KNOTWORK_APP_SYS_PASSWORD];
     if (!rw || !sys) throw new RoleRefusal('Set KNOTWORK_APP_RW_PASSWORD and KNOTWORK_APP_SYS_PASSWORD to the two passwords you chose (32 or more characters each; keep them in your password manager).');

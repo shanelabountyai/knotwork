@@ -68,18 +68,29 @@ export async function ensureAppRoles(owner: pg.Client, passwords: { rw: string; 
     }
     await owner.query(TABLE_GRANTS(role));
   }
-  const problems = await runtimeRoleProblems(owner, [roles.rw, roles.sys]);
-  const bypass = (await owner.query<{ rolname: string; rolbypassrls: boolean }>('SELECT rolname::text, rolbypassrls FROM pg_roles WHERE rolname = ANY($1)', [[roles.rw, roles.sys]])).rows;
-  if (bypass.find((r) => r.rolname === roles.rw)?.rolbypassrls) problems.push(`${roles.rw} has BYPASSRLS: row-level security would not bind the app`);
-  if (!bypass.find((r) => r.rolname === roles.sys)?.rolbypassrls) problems.push(`${roles.sys} has no BYPASSRLS: the cross-workspace paths would see nothing`);
+  const problems = await appRoleProblems(owner, roles);
   if (problems.length) throw new RoleRefusal(`The logins exist but are not what the app may run as:\n- ${problems.join('\n- ')}`);
   return { created, rotated };
+}
+
+/** The invariant below for both logins, plus the one thing that differs between them: only the system login crosses row-level security. */
+export async function appRoleProblems(c: pg.Client | { query: pg.Client['query'] }, roles: AppRoles): Promise<string[]> {
+  const problems = await runtimeRoleProblems(c, [roles.rw, roles.sys]);
+  const bypass = (await c.query<{ rolname: string; rolbypassrls: boolean }>('SELECT rolname::text, rolbypassrls FROM pg_roles WHERE rolname = ANY($1)', [[roles.rw, roles.sys]])).rows;
+  if (bypass.find((r) => r.rolname === roles.rw)?.rolbypassrls) problems.push(`${roles.rw} has BYPASSRLS: row-level security would not bind the app`);
+  if (bypass.some((r) => r.rolname === roles.sys) && !bypass.find((r) => r.rolname === roles.sys)?.rolbypassrls) problems.push(`${roles.sys} has no BYPASSRLS: the cross-workspace paths would see nothing`);
+  return problems;
 }
 
 /**
  * The invariant of plan section 6: a login the running app uses is not a superuser, cannot create roles or
  * databases, owns no table, sequence, view, function or schema, and is a member of no other role (so not of the
- * owner, and not of neon_superuser). Returns one sentence per breach; empty means fit to run as.
+ * owner, and not of neon_superuser). And, found by this change's review, each a way a login that owns nothing could
+ * still get round a guard if someone granted it later: it owns no type and not the database; it holds no CREATE on
+ * the database or on schema public; no TRUNCATE, TRIGGER (which lets a non-owner add a trigger of its own, ahead of a
+ * guard) or REFERENCES on any table of public; no right to set a server parameter (session_replication_role
+ * switches every trigger off); and no write to the migration history, by table or by column.
+ * Returns one sentence per breach; empty means fit to run as.
  * Used by the script above and by tests/knotwork/runtime-roles.test.ts on CI's enforce leg.
  */
 export async function runtimeRoleProblems(c: pg.Client | { query: pg.Client['query'] }, roles: string[]): Promise<string[]> {
@@ -105,6 +116,22 @@ export async function runtimeRoleProblems(c: pg.Client | { query: pg.Client['que
       )
     ).rows;
     if (owned.length) problems.push(`${role} owns ${owned.map((o) => o.what).join(', ')}: an owner can switch off its own table's triggers`);
+    const also = (
+      await c.query<{ what: string }>(
+        `SELECT 'owns the type ' || t.typname AS what FROM pg_type t JOIN pg_roles o ON o.oid = t.typowner JOIN pg_namespace n ON n.oid = t.typnamespace WHERE o.rolname = $1 AND n.nspname NOT LIKE 'pg\\_%' AND t.typrelid = 0 AND t.typelem = 0
+         UNION ALL SELECT 'owns the database ' || d.datname FROM pg_database d JOIN pg_roles o ON o.oid = d.datdba WHERE o.rolname = $1
+         UNION ALL SELECT 'may create schemas in this database' WHERE has_database_privilege($1, current_database(), 'CREATE')
+         UNION ALL SELECT 'may create objects in schema public' WHERE has_schema_privilege($1, 'public', 'CREATE')
+         UNION ALL SELECT 'holds ' || p.priv || ' on the table ' || c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace CROSS JOIN (VALUES ('TRUNCATE'), ('TRIGGER'), ('REFERENCES')) p(priv)
+           WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND has_table_privilege($1, c.oid, p.priv)
+         UNION ALL SELECT 'may set the server parameter ' || a.parname FROM pg_parameter_acl a WHERE has_parameter_privilege($1, a.parname, 'SET') OR has_parameter_privilege($1, a.parname, 'ALTER SYSTEM')
+         UNION ALL SELECT 'may write the migration history (' || p.priv || ')' FROM (VALUES ('INSERT'), ('UPDATE'), ('DELETE')) p(priv)
+           WHERE to_regclass('public._prisma_migrations') IS NOT NULL AND (has_table_privilege($1, 'public._prisma_migrations', p.priv) OR (p.priv <> 'DELETE' AND has_any_column_privilege($1, 'public._prisma_migrations', p.priv)))
+         ORDER BY 1 LIMIT 8`,
+        [role],
+      )
+    ).rows;
+    for (const a of also) problems.push(`${role} ${a.what}`);
     const memberOf = (await c.query<{ g: string }>('SELECT g.rolname::text AS g FROM pg_auth_members m JOIN pg_roles g ON g.oid = m.roleid JOIN pg_roles u ON u.oid = m.member WHERE u.rolname = $1 ORDER BY 1', [role])).rows.map((x) => x.g);
     if (memberOf.length) problems.push(`${role} is a member of ${memberOf.join(', ')}`);
   }

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db as app } from '@/core/db';
 import { dbSystem } from '@/core/db/system';
 import { env } from '@/core/env';
-import { DEFAULT_ROLES, ensureAppRoles, RoleRefusal, runtimeRoleProblems } from '../../scripts/knotwork/operator/app-roles-lib';
+import { appRoleProblems, DEFAULT_ROLES, ensureAppRoles, RoleRefusal, runtimeRoleProblems } from '../../scripts/knotwork/operator/app-roles-lib';
 import { dbOwner, TEST_OWNER_URL } from '../helpers/owner';
 import { ROOT } from './fixtures';
 
@@ -145,10 +145,40 @@ describe('the operator\'s script that makes the two logins', () => {
     await ensureAppRoles(owner, pw, { roles });
     await owner.query(`CREATE TABLE public.kw_runtime_owned (x int); ALTER TABLE public.kw_runtime_owned OWNER TO "${roles.sys}"; GRANT "${roles.rw}" TO "${roles.sys}"`);
     try {
-      expect(await runtimeRoleProblems(owner, [roles.sys])).toEqual([expect.stringMatching(/owns the table kw_runtime_owned/), `${roles.sys} is a member of ${roles.rw}`]);
+      expect(await runtimeRoleProblems(owner, [roles.sys])).toEqual(expect.arrayContaining([expect.stringMatching(/owns the table kw_runtime_owned/), `${roles.sys} is a member of ${roles.rw}`])); // (and, as its owner, every right on that table)
       await expect(ensureAppRoles(owner, pw, { roles })).rejects.toThrow(/not what the app may run as/);
     } finally {
       await owner.query(`REVOKE "${roles.rw}" FROM "${roles.sys}"; DROP TABLE public.kw_runtime_owned`);
+    }
+  });
+
+  // Found by the independent review (D-250): each of these was granted to a login that owns nothing, the check
+  // called it fit, and the login then got round a guard. One grant at a time, each caught by name, each undone.
+  it.each([
+    ['the right to set session_replication_role, which switches every trigger off', (r: string) => `GRANT SET ON PARAMETER session_replication_role TO "${r}"`, (r: string) => `REVOKE SET ON PARAMETER session_replication_role FROM "${r}"`, /may set the server parameter session_replication_role/],
+    ['TRIGGER on a guarded table, which lets it add a trigger ahead of the guard', (r: string) => `GRANT TRIGGER ON "AuditEvent" TO "${r}"`, (r: string) => `REVOKE TRIGGER ON "AuditEvent" FROM "${r}"`, /holds TRIGGER on the table AuditEvent/],
+    ['TRUNCATE', (r: string) => `GRANT TRUNCATE ON "ConsentRequest" TO "${r}"`, (r: string) => `REVOKE TRUNCATE ON "ConsentRequest" FROM "${r}"`, /holds TRUNCATE on the table ConsentRequest/],
+    ['CREATE on schema public', (r: string) => `GRANT CREATE ON SCHEMA public TO "${r}"`, (r: string) => `REVOKE CREATE ON SCHEMA public FROM "${r}"`, /may create objects in schema public/],
+    ['one column of the migration history', (r: string) => `GRANT UPDATE (checksum) ON "_prisma_migrations" TO "${r}"`, (r: string) => `REVOKE UPDATE (checksum) ON "_prisma_migrations" FROM "${r}"`, /may write the migration history \(UPDATE\)/],
+  ])('a login granted %s is not fit to run as', async (_what, grant, revoke, sentence) => {
+    await ensureAppRoles(owner, pw, { roles });
+    expect(await appRoleProblems(owner, roles)).toEqual([]);
+    await owner.query(grant(roles.sys));
+    try {
+      expect((await appRoleProblems(owner, roles)).join('\n')).toMatch(sentence);
+    } finally {
+      await owner.query(revoke(roles.sys));
+    }
+    expect(await appRoleProblems(owner, roles)).toEqual([]);
+  });
+
+  it('BYPASSRLS on the app login, or none on the system login, is not fit either', async () => {
+    await ensureAppRoles(owner, pw, { roles });
+    await owner.query(`ALTER ROLE "${roles.rw}" BYPASSRLS; ALTER ROLE "${roles.sys}" NOBYPASSRLS`);
+    try {
+      expect(await appRoleProblems(owner, roles)).toEqual([`${roles.rw} has BYPASSRLS: row-level security would not bind the app`, `${roles.sys} has no BYPASSRLS: the cross-workspace paths would see nothing`]);
+    } finally {
+      await owner.query(`ALTER ROLE "${roles.rw}" NOBYPASSRLS; ALTER ROLE "${roles.sys}" BYPASSRLS`);
     }
   });
 });
@@ -156,6 +186,7 @@ describe('the operator\'s script that makes the two logins', () => {
 describe('nothing the app ships reads the owner\'s URL', () => {
   const files = (pattern: string) => globSync(pattern, { cwd: ROOT }).filter((f) => !f.startsWith('src/generated/')).sort();
   it('TEST_OWNER_URL is read under tests/ and e2e/ only', () => {
+    expect(files('scripts/**/*.{ts,mjs}').length, 'the scan found the scripts at all').toBeGreaterThan(5);
     const readers = [...files('src/**/*.{ts,tsx}'), ...files('scripts/**/*.{ts,mjs}'), 'prisma.config.ts', 'next.config.ts', 'playwright.config.ts', 'vitest.config.ts'].filter((f) => /TEST_OWNER_URL/.test(read(f)));
     expect(readers).toEqual([]);
     expect(read('tests/helpers/owner.ts')).toMatch(/process\.env\.TEST_OWNER_URL/);

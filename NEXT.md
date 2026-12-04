@@ -2,8 +2,7 @@
 
 ## ▶ 2026-12-03 (latest): per-person database logins, step 6: the owner URL out of the running app (branch `per-person-db/step-6-owner-url-out`, draft PR, not merged, not deployed)
 Unattended run on Shane's instruction (chat, 2026-12-03 9:30 AM CT; re-queued about 10:10 PM CT). No questions asked.
-Cut from `main` at `6751ab6`. PRs #10, #15 and #16 were not touched. Decisions D-245 to D-249 (this PR's range is
-D-245 to D-254). Plan: PR #10, section 6 and section 7 step 6. Independent of steps 3 and 4. **No migration, no app
+Cut from `main` at `6751ab6`. PRs #10, #15 and #16 were not touched. Decisions D-245 to D-250. Plan: PR #10, section 6 and section 7 step 6. Independent of steps 3 and 4. **No migration, no app
 code and no template-owned file changed.**
 
 - **The shape:** the app's system login becomes `app_sys` (`BYPASSRLS`, owns nothing) instead of the owner;
@@ -15,7 +14,9 @@ code and no template-owned file changed.**
 - **CI:** a third leg, `shipped` (D-247), beside `off` and `enforce`, which are unchanged. It runs the suite and
   Playwright with `app_rw` and `app_sys` and an empty `DIRECT_URL`. One template-owned test file is left out of that
   leg only (`inv-19`: its TRUNCATE test needs a login that may truncate); its other test runs there by name.
-- **Tests:** `tests/knotwork/runtime-roles.test.ts` (11). The tests' owner-only statements (TRUNCATE, DISABLE
+- **Independent review (D-250):** no must-fix. Its main should-fix is taken: the "fit to run as" check now also
+  catches a login granted a way round a guard (a server parameter, `TRIGGER`, `TRUNCATE`, `CREATE`, the database).
+- **Tests:** `tests/knotwork/runtime-roles.test.ts` (17). The tests' owner-only statements (TRUNCATE, DISABLE
   TRIGGER, a probe role) and the e2e fixture pools now use `TEST_OWNER_URL` when it is set (D-246); no assertion
   changed. Nothing deleted, skipped or weakened.
 - **Verified here, Postgres 17.12 only:** with `app_sys` as the system URL, no `asSystem` path needed table
