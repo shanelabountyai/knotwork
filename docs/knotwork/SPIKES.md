@@ -174,17 +174,17 @@ Checklist, one row per device and browser in the record below:
 
 | Spike | Date | Where (Neon region, browser, device) | Result | Notes |
 |---|---|---|---|---|
-| N1 | | | | |
-| N2 | | | | |
-| N2 second half | | | | |
-| N3 (first browser) | | | | origin, preflight yes/no, `access-control-allow-origin`: |
-| N3 (second browser) | | | | |
-| N4 warm | | | | |
-| N4 cold (timed from Node as the owner, not from a browser) | | | | |
-| P1 (device 1) | | | | |
-| P1 (device 2) | | | | |
-| P1 (one synced passkey, two devices) | | | | |
-| P1 (cross-device, QR) | | | | |
+| N1 | 2026-12-04 | Neon us-east-2, Postgres 18.7, from Node on Shane's Mac | **PASS 28/28** | Every refusal by the database with an SQLSTATE (`42501`, `28P01`). A reset password bit at once (N1.10, N1.11 on the first try: no caching delay). D-256 |
+| N2 | 2026-12-04 | same | **PASS 14/14** | `app_sys` stand-in: BYPASSRLS and nothing more, owns 0, member of nothing (not `neon_superuser`); the guard trigger refused it (`23514`); `session_replication_role` refused |
+| N2 second half | | | not run | Needs #20's role setup script on a Neon branch; its commands are in #20 |
+| N3 (first browser) | 2026-12-04 | Chrome 157, macOS | **PASS** on N3.1, N3.2, N3.4, N3.16; N3.15 FAIL (D-257) | `session_user=kwspike_browser`, `current_user=neondb_owner`; N3.5 to N3.11 refused (`42501`). Request went to the shared regional `api.<region>.aws.neon.tech` host, not the project's endpoint; `access-control-allow-origin: *`; preflight: required by the custom header, not seen separately in the filtered list. Round trips 45 to 49 ms. N3.15: Neon answered the wrong password with HTTP 400, "password authentication failed", no SQLSTATE: a real refusal the script scores as `error` (D-257) |
+| N3 (second browser) | 2026-12-04 | Safari 26.5, macOS | **PASS**, the same as Chrome; N3.15 the same | Round trips 46 to 48 ms. Terminal over 4 runs: 48 of 52, the 4 failures all N3.15 |
+| N4 warm | 2026-12-04 | from Node | measured | N4.1 268 ms; N4.2 median 48 ms (46 to 132, n=20); N4.3 1 idle connection after a query; **N4.4 six `pg_sleep(3)` at once under `CONNECTION LIMIT 2`: 6 worked, 0 refused, 18.4 s, at most 1 connection: queued one at a time on one connection** (step 5 needs no retry for the limit); N4.5 the idle connection closed after about 304 s |
+| N4 cold (timed from Node as the owner, not from a browser) | | | owed | Run `--cold` once the console shows the compute suspended |
+| P1 (device 1) | 2026-12-04 | Mac, Chrome 157, platform passkey (iCloud Keychain) | **PASS** | PRF value at creation; the same fingerprint at creation and on use; the wrapped secret unwrapped |
+| P1 (device 2) | 2026-12-04 | the same Mac, Safari 26.5, platform passkey | **PASS** | PRF value at creation; the same fingerprint on use; unwrapped. (A second person's device: owed, D-259) |
+| P1 (one synced passkey, two devices) | | | owed before a real couple enrols (D-259) | Needs the two files over HTTPS on one host name |
+| P1 (cross-device, QR) | | | owed before a real couple enrols (D-259) | as above |
 
 ## Local results (2026-12-03, a cloud sandbox; **local Postgres only, not Neon**)
 

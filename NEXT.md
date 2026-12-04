@@ -1,5 +1,18 @@
 # NEXT
 
+## ▶ 2026-12-04 (latest): the spikes ran on Neon (Shane, by hand); step 5 can be built
+Shane ran N1 to N4 and P1 on a throwaway Neon project (Postgres 18.7) and pasted the output; results in `SPIKES.md`,
+"Record"; decisions D-256 to D-262. PR #15 was merged (`5344cad`); #16 is held for Shane's word.
+
+- **N1 28/28, N2 14/14, N3 pass (Chrome and Safari), N4 warm measured, P1 pass on this Mac (Chrome, Safari).**
+  N3.15 is a real refusal scored as `error` (HTTP 400, no SQLSTATE): not a stop (D-257).
+- **#18, #19, #20:** nothing changes. #19 keeps `knotwork_provisioner`; #20's `app_sys` holds on Neon.
+- **Step 5 is next, after #17 to #20 merge (D-258)**, with: `connect-src` for the shared `api.<region>.aws.neon.tech`
+  host, wrong password = HTTP 400, no retry for the connection limit.
+- **Owed:** N4 `--cold`; N2 second half (#20's commands); the P1 device rows before a real couple enrols (D-259);
+  delete the throwaway Neon project when done (its password was pasted into a chat). The real project is Postgres 17 (D-260).
+- **Merge order (Shane merges):** #10 (the plan), #17, #18, #19, #20; `decisions.md` and `NEXT.md` conflicts: keep both.
+
 ## ▶ 2026-12-03 (latest): per-person database logins, step 2: the spike scripts (branch `per-person-db/step-2-spikes`, draft PR, not merged, not deployed)
 Unattended run on Shane's instruction (chat, 2026-12-03 9:30 AM CT; re-queued about 10:10 PM CT). No questions asked.
 Cut from `main` at `6751ab6`. PRs #10, #15 and #16 were not touched. Decisions D-215 to D-219 and D-255. The plan is PR #10's
