@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knotwork spike N3: a browser signs as its own database login</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 60rem; margin: 2rem auto; padding: 0 1rem; }
+  pre { background: #f4f1ee; padding: 1rem; overflow-x: auto; white-space: pre-wrap; }
+  button { font: inherit; padding: 0.6rem 1rem; }
+  .fail { color: #a00; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Knotwork spike N3</h1>
+<p>Synthetic spike. This page connects <strong>from this browser</strong> to the database host as the throwaway login
+<code>kwspike_browser</code> (no grants except two spike functions), using Neon's serverless driver over HTTPS. Nothing
+goes through the local server except the page itself and, at the end, the list of results.</p>
+<p>Before pressing the button: open the browser's developer tools, Network tab, so you can note the request to the
+database host (its URL, whether a CORS preflight <code>OPTIONS</code> was sent, and the
+<code>access-control-allow-origin</code> value). SPIKES.md says what to write down.</p>
+<p><button id="go">Run N3 from this browser</button></p>
+<pre id="out">Not run yet.</pre>
+<script type="module">
+import { neon } from '/neon.mjs';
+import { runChecks, line } from '/checks.mjs';
+
+const out = document.getElementById('out');
+const say = (t) => { out.textContent += `${t}\n`; };
+
+document.getElementById('go').addEventListener('click', async () => {
+  out.textContent = '';
+  const cfg = await (await fetch('/config.json')).json();
+  say(`page origin: ${location.origin}`);
+  say(`database host: ${cfg.host}`);
+  say(`browser: ${navigator.userAgent}`);
+  say('');
+  const sql = neon(cfg.url, { disableWarningInBrowsers: true });
+  const results = await runChecks((text) => sql.query(text));
+  results.forEach((r) => say(line(r)));
+
+  // A wrong password must be refused by the host, not by this page.
+  let wrong = 'works';
+  try { await neon(cfg.wrongUrl, { disableWarningInBrowsers: true }).query('SELECT 1'); } catch (e) { wrong = `refused: ${String(e.message ?? e).split('\n')[0]}`; }
+  const wrongOk = wrong !== 'works';
+  say(`${wrongOk ? 'PASS' : 'FAIL'}  N3.15 a wrong password is refused  (got: ${wrong})`);
+
+  // Five more calls, for a first look at the round trip (N4 measures it properly).
+  const times = [];
+  try {
+    for (let i = 0; i < 5; i++) { const t = performance.now(); await sql.query('SELECT public.kwspike_whoami()'); times.push(Math.round(performance.now() - t)); }
+  } catch { /* already reported as N3.1 */ }
+  say(`NOTE  round trips for 5 further calls, ms: ${times.join(', ') || 'none completed'}`);
+
+  const failed = results.filter((r) => !r.ok).length + (wrongOk ? 0 : 1);
+  say('');
+  say(failed ? `N3 in this browser: ${failed} check(s) FAILED.` : 'N3 in this browser: every check passed. Now read the terminal: the owner checks the signature row from its side.');
+  if (failed) out.classList.add('fail');
+  await fetch('/result', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ origin: location.origin, userAgent: navigator.userAgent, results, wrong, times }) });
+});
+</script>
+</body>
+</html>
