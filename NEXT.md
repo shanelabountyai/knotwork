@@ -2,8 +2,7 @@
 
 ## ▶ 2026-12-03 (latest): per-person database logins, step 4: schema and enrolment, not yet required (branch `per-person-db/step-4-schema-enrolment`, draft PR, not merged, not deployed)
 Unattended run on Shane's instruction (chat, 2026-12-03 9:30 AM CT; re-queued about 10:10 PM CT). No questions asked.
-Cut from `main` at `6751ab6`. PRs #10, #15 and #16 were not touched. Decisions D-225 to D-241 (this PR's range is
-D-225 to D-244). Plan: PR #10, section 3 and section 7 step 4. **Nothing is refused that was allowed before: no trigger
+Cut from `main` at `6751ab6`. PRs #10, #15 and #16 were not touched. Decisions D-225 to D-242. Plan: PR #10, section 3 and section 7 step 4. **Nothing is refused that was allowed before: no trigger
 was added and the consent module is untouched. Finding 1 of D-172 is still open exactly as D-190 left it.**
 
 - **Migration `20261203000010_knotwork_partner_logins`** (new file; nothing replaced, dropped or altered): the Prisma
@@ -14,8 +13,12 @@ was added and the consent module is untouched. Finding 1 of D-172 is still open 
 - **The Signing page** (`/o/<slug>/wedding/signing`, partners only, linked from Approvals): create a signing passkey,
   add a device, remove one, and "Check that this device can sign". One passkey prompt per button press. No PRF value:
   refused, nothing saved (answer 2). The server receives ciphertext only.
-- **The operator's scripts** (`scripts/knotwork/operator/`): `keygen.ts`, `roles.ts`, `enrol.ts` (fingerprint check;
-  warns from 400 roles, refuses at 490), `reset.ts`, `sweep.ts`, `demo-logins.ts`. Runbook: `PRODUCTIONIZE.md`.
+- **The operator's scripts** (`scripts/knotwork/operator/`): `keygen.ts`, `roles.ts`, `enrol.ts` (the fingerprint
+  covers the person, the workspace and the password; warns from 400 roles, refuses at 490), `reset.ts` (names the
+  login first, then needs `--confirm`), `sweep.ts`. Runbook: `PRODUCTIONIZE.md`.
+- **Independent review (D-242):** 2 must-fix, both fixed with tests. Both were the operator's scripts trusting rows
+  the app's login can write: a public demo password could reach a real person's login in a real workspace, and an
+  address or email swap could get a login enrolled for another workspace. The database side held.
 - **The localhost-only relay** (answer 3): exists only when the database host is literally `localhost` or `127.0.0.1`
   and `VERCEL` and `VERCEL_ENV` are unset; a 404 everywhere else, with the request body never read.
 - **Demo logins** (Q7): four, with public passwords, made by `seed:couple`, each good for its own demo workspace only.

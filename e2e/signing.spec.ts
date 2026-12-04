@@ -107,7 +107,7 @@ test('a partner enrols with a passkey, the operator approves by fingerprint, the
   expect(wrong.out).toContain('the fingerprint does not match');
   expect(await roleExists(people.pat.id)).toBe(false);
   const right = operator(['--email', people.pat.email, '--workspace', SLUG, '--fingerprint', fingerprint, '--dev-key']);
-  expect(right.out).toContain(`Enrolled: ${roleOf(people.pat.id)} created.`);
+  expect(right.out).toContain(`Enrolled: ${roleOf(people.pat.id)} created, for account ${people.pat.id} in workspace ${orgId}`);
   expect(right.out).not.toMatch(/[0-9a-f]{64}/); // it never prints the password
   expect(await roleExists(people.pat.id)).toBe(true);
 

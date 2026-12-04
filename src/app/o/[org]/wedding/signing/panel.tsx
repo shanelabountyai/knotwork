@@ -9,6 +9,8 @@ type Device = { credentialId: string; wrappedKey: string; label: string; added: 
 type Result = { ok: true } | { error: string };
 export type PanelProps = {
   slug: string;
+  /** The workspace this page is for: the fingerprint covers it, so the operator enrols this login for this workspace or not at all. */
+  orgId: string;
   me: { id: string; email: string; name: string };
   enrolment: 'none' | 'pending' | 'approved';
   devices: Device[];
@@ -67,7 +69,7 @@ export function SigningPanel(p: PanelProps) {
     return device ? unwrapKey(got.prf, device.wrappedKey) : null;
   };
   const database = async (password: string): Promise<string> => {
-    if (!p.relay) return 'The database itself is not asked from this page yet: that part waits for the hosting checks.';
+    if (!p.relay || !LOCAL_HOSTS.includes(window.location.hostname)) return 'The database itself is not asked from this page yet: that part waits for the hosting checks.';
     const res = await fetch(`/o/${p.slug}/wedding/signing/relay`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'check', password }) });
     const body = res.ok ? ((await res.json()) as { ok: boolean; message?: string }) : null;
     if (!body) return 'The local database check did not answer.';
@@ -78,7 +80,7 @@ export function SigningPanel(p: PanelProps) {
   /** Press 1: make a passkey for `k`. If the authenticator gives its PRF value at creation, `k` is wrapped at once. */
   const make = (purpose: 'enrol' | 'add', k: Uint8Array<ArrayBuffer>) => async () => {
     if (purpose === 'enrol' && !operatorKey()) throw new PasskeyRefused('Enrolment is not open yet: the operator has not published an enrolment key.');
-    const made = await createPasskey(p.me, ids);
+    const made = await createPasskey(p.me, purpose === 'add' ? ids : []); // a fresh enrolment replaces the earlier passkeys, so none is excluded
     setStep({ at: 'confirm', purpose, k, credentialId: made.credentialId, wrappedKey: made.prf ? await wrapKey(made.prf, k) : null });
     return 'The passkey is made. Now confirm it, so we know it gives the same key every time.';
   };
@@ -101,7 +103,7 @@ export function SigningPanel(p: PanelProps) {
     }
     const publicKey = operatorKey();
     if (!publicKey) throw new PasskeyRefused('Enrolment is not open yet: the operator has not published an enrolment key.');
-    const fp = await fingerprintOf(step.k);
+    const fp = await fingerprintOf(step.k, p.me.id, p.orgId);
     await send({ op: 'enrol', ...device, sealedKey: await sealToOperator(publicKey, step.k, p.me.id) });
     setStep({ at: 'idle' });
     setFingerprint(fp);
@@ -112,7 +114,7 @@ export function SigningPanel(p: PanelProps) {
     if (p.demo) return `This is a demo account: it signs with a public demo login, no passkey. ${await database(DEMO_PARTNER_PASSWORDS[p.me.email] ?? '')}`;
     const k = await unlock();
     if (!k) throw new PasskeyRefused('That passkey is not one of your signing devices, or it gave a different key than before. This device cannot sign.');
-    return `This device can sign: its passkey unlocked your signing key (fingerprint ${spoken(await fingerprintOf(k))}). ${p.enrolment === 'approved' ? await database(passwordOf(k)) : 'The operator has not approved your enrolment yet.'}`;
+    return `This device can sign: its passkey unlocked your signing key (fingerprint ${spoken(await fingerprintOf(k, p.me.id, p.orgId))}). ${p.enrolment === 'approved' ? await database(passwordOf(k)) : 'The operator has not approved your enrolment yet.'}`;
   });
   const startAdd = run(async () => {
     const k = await unlock();
@@ -136,7 +138,7 @@ export function SigningPanel(p: PanelProps) {
         <section aria-label="Your fingerprint" className="kw-request">
           <h2>Your fingerprint</h2>
           <p><strong data-testid="fingerprint" style={{ fontSize: 'var(--t-xl, 1.5rem)', letterSpacing: '0.08em' }}>{spoken(fingerprint)}</strong></p>
-          <p>Read these 16 characters to the operator yourself, by phone or in person: not by a message from this app. The operator enrols you only if they match. They are shown once and kept nowhere.</p>
+          <p>Read these 16 characters to the operator yourself, by phone or in person: not by a message from this app. The operator enrols you, for this wedding, only if they match. They are kept nowhere; a device that can sign shows them again when you check it.</p>
         </section>
       )}
 

@@ -108,7 +108,7 @@ export async function ensureProvisioner(owner: pg.Client, password: string, opts
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// enrol: once per partner (and once more per further workspace), after the out-of-band fingerprint check.
+// enrol: once per partner, after the out-of-band fingerprint check.
 
 export type EnrolInput = {
   email: string;
@@ -117,45 +117,47 @@ export type EnrolInput = {
   operatorKey: CryptoKey;
   /** The 16 characters the PARTNER read out, out of band. Spaces and case do not matter. */
   fingerprint: string;
-  /** The partner already has a login (an earlier approved enrolment) and is a partner of this further workspace. */
-  addWorkspace?: boolean;
   limits?: Limits;
 };
-export type Enrolled = { role: string; created: boolean; warning: string | null };
+export type Enrolled = { role: string; userId: string; orgId: string; orgName: string; warning: string | null };
 
+/**
+ * WHO and WHICH WORKSPACE come from rows the app's login can write ("User".email, "Org".slug, "Membership"), so
+ * neither is trusted on its own (found by this change's review). The fingerprint is what binds them: the partner's
+ * page computes it over their own user id, the id of the workspace the page is on, and the password; this script
+ * computes it over the ids IT resolved. If an email or a workspace address was re-pointed in the database, the two
+ * differ and nothing is created. One login per person, enrolled for one workspace: a further workspace for the same
+ * person is not built yet (it needs a fingerprint of its own).
+ */
 export async function enrol(c: pg.Client, input: EnrolInput): Promise<Enrolled> {
   return inTx(c, async () => {
     const user = await one<{ id: string; isDemo: boolean }>(c, 'SELECT "id", "isDemo" FROM "User" WHERE "email" = $1', [input.email.trim().toLowerCase()]);
     if (!user) throw new OperatorRefusal('Not enrolled: no account has that email address.');
-    if (user.isDemo) throw new OperatorRefusal('Not enrolled: that is a demo account. Demo logins are public and are made by demo-logins.ts.');
-    const org = await one<{ id: string }>(c, 'SELECT "id" FROM "Org" WHERE "slug" = $1', [input.orgSlug]);
+    if (user.isDemo) throw new OperatorRefusal('Not enrolled: that is a demo account. Demo logins are public and are made by the demo seed.');
+    const org = await one<{ id: string; name: string }>(c, 'SELECT "id", "name" FROM "Org" WHERE "slug" = $1', [input.orgSlug]);
     if (!org) throw new OperatorRefusal('Not enrolled: no workspace has that address.');
     await scopeTo(c, org.id);
     const member = await one<{ role: string }>(c, 'SELECT "role" FROM "Membership" WHERE "orgId" = $1 AND "userId" = $2', [org.id, user.id]);
     if (member?.role !== 'owner') throw new OperatorRefusal('Not enrolled: that person is not a partner (owner) of that workspace.');
 
     const role = partnerRole(user.id);
+    if (await one(c, 'SELECT 1 FROM knotwork_private.partner_role WHERE role_name = $1 AND demo', [role])) throw new OperatorRefusal('Not enrolled: that login is a demo login with a public password. It is never turned into a real one.');
     if (await one(c, 'SELECT 1 FROM knotwork_private.partner_role WHERE role_name = $1 AND org_id = $2', [role, org.id])) throw new OperatorRefusal('Not enrolled: that person is already enrolled for that workspace.');
+    if (await roleExists(c, role)) throw new OperatorRefusal('Not enrolled: that person already has a login. Enrolling one person for a further workspace is not built yet; to replace a lost passkey, run reset first.');
     const enrolment = await one<{ sealedKey: string; state: string }>(c, 'SELECT "sealedKey", "state" FROM "PartnerEnrolment" WHERE "userId" = $1 FOR UPDATE', [user.id]);
-    const exists = await roleExists(c, role);
-    let warning: string | null = null;
-
-    if (exists) {
-      // One login per person: a second workspace is a second mapping row, the same login and the same password.
-      if (!input.addWorkspace || enrolment?.state !== 'approved') throw new OperatorRefusal('Not enrolled: that person already has a login. To enrol them for a further workspace, say so (--add-workspace); to replace a lost passkey, run reset first.');
-    } else {
-      if (enrolment?.state !== 'pending' || !enrolment.sealedKey) throw new OperatorRefusal('Not enrolled: that person has not asked to be enrolled (or was reset). They start on the "Signing" page.');
-      const k = await openSealed(input.operatorKey, enrolment.sealedKey, user.id);
-      if (!k) throw new OperatorRefusal('Not enrolled: the sealed password does not open with this operator key for this person. It was sealed to another key, filed under another name, or altered.');
-      // The fingerprint is never stored anywhere, so someone who filed or replaced an enrolment in this person's name cannot match what the person reads out.
-      if ((await fingerprintOf(k)) !== input.fingerprint.replace(/\s+/g, '').toLowerCase()) throw new OperatorRefusal('Not enrolled: the fingerprint does not match what was sealed. Do not enrol. Ask the partner to start again on their own device and read you the new one.');
-      ({ warning } = await checkCap(c, input.limits));
-      await createPartnerRole(c, role, passwordOf(k));
-      await c.query(`UPDATE "PartnerEnrolment" SET "state" = 'approved', "sealedKey" = '', "decidedAt" = CURRENT_TIMESTAMP WHERE "userId" = $1`, [user.id]);
+    if (enrolment?.state !== 'pending' || !enrolment.sealedKey) throw new OperatorRefusal('Not enrolled: that person has not asked to be enrolled (or was reset). They start on the "Signing" page.');
+    const k = await openSealed(input.operatorKey, enrolment.sealedKey, user.id);
+    if (!k) throw new OperatorRefusal('Not enrolled: the sealed password does not open with this operator key for this person. It was sealed to another key, filed under another name, or altered.');
+    // The fingerprint is never stored anywhere, so someone who filed or replaced an enrolment in this person's name cannot match what the person reads out.
+    if ((await fingerprintOf(k, user.id, org.id)) !== input.fingerprint.replace(/\s+/g, '').toLowerCase()) {
+      throw new OperatorRefusal('Not enrolled: the fingerprint does not match this person, this workspace and what was sealed. Do not enrol. Ask the partner to start again on their own device, on the page of the wedding they mean, and read you the new one.');
     }
-    await c.query(`INSERT INTO knotwork_private.partner_role (role_name, user_id, org_id, state) VALUES ($1, $2, $3, 'active')`, [role, user.id, org.id]);
+    const { warning } = await checkCap(c, input.limits);
+    await createPartnerRole(c, role, passwordOf(k));
+    await c.query(`UPDATE "PartnerEnrolment" SET "state" = 'approved', "sealedKey" = '', "decidedAt" = CURRENT_TIMESTAMP WHERE "userId" = $1`, [user.id]);
+    await c.query(`INSERT INTO knotwork_private.partner_role (role_name, user_id, org_id, state, demo) VALUES ($1, $2, $3, 'active', false)`, [role, user.id, org.id]);
     await audit(c, org.id, 'knotwork.signing.enrolled', user.id, 'A partner\'s signing login was enrolled', { role });
-    return { role, created: !exists, warning };
+    return { role, userId: user.id, orgId: org.id, orgName: org.name, warning };
   });
 }
 
@@ -164,11 +166,20 @@ export async function enrol(c: pg.Client, input: EnrolInput): Promise<Enrolled> 
 
 export type ResetResult = { role: string; dropped: boolean; workspaces: number; credentials: number };
 
-export async function reset(c: pg.Client, input: { email: string }): Promise<ResetResult> {
+/**
+ * The email is resolved from a row the app's login can write, so the operator confirms the LOGIN it resolved to
+ * (found by this change's review): the first call, with no `confirm`, changes nothing and says which login and
+ * which workspaces the email leads to; the second names that login.
+ */
+export async function reset(c: pg.Client, input: { email: string; confirm?: string }): Promise<ResetResult> {
   return inTx(c, async () => {
     const user = await one<{ id: string }>(c, 'SELECT "id" FROM "User" WHERE "email" = $1', [input.email.trim().toLowerCase()]);
     if (!user) throw new OperatorRefusal('Not reset: no account has that email address.');
     const role = partnerRole(user.id);
+    if (input.confirm !== role) {
+      const mapped = (await c.query<{ org_id: string; demo: boolean }>('SELECT org_id::text, demo FROM knotwork_private.partner_role WHERE role_name = $1 ORDER BY 1', [role])).rows;
+      throw new OperatorRefusal(`Nothing was reset. That email is account ${user.id}, login ${role}, enrolled for ${mapped.length ? mapped.map((m) => `workspace ${m.org_id}${m.demo ? ' (demo)' : ''}`).join(', ') : 'no workspace'}. If that is the person you mean, run it again with --confirm ${role}`);
+    }
     const orgs = (await c.query<{ org_id: string }>('DELETE FROM knotwork_private.partner_role WHERE role_name = $1 RETURNING org_id', [role])).rows.map((r) => r.org_id);
     // Signatures made with the old password and not yet used no longer count: they are gone.
     await c.query('DELETE FROM knotwork_private.consent_signature WHERE user_id = $1 AND used_at IS NULL', [user.id]);
@@ -230,41 +241,49 @@ export async function sweep(c: pg.Client, opts: { apply?: boolean } = {}): Promi
 // The demo couples (owner decision Q7): logins whose passwords are public, each good for its own demo workspace only.
 
 /**
- * Makes (or repairs) the logins of this demo workspace's partners and points their mapping rows at it, and at no
- * other. Refuses a partner who is not marked isDemo, or has no public password: a public password must never reach a
- * real person's login. Run by `seed:couple` when it has a connection that may create roles, and by demo-logins.ts.
+ * Makes the logins of a demo workspace's partners and points their mapping rows at it, and at no other. Called by
+ * the demo seed with the ids of the workspace and accounts IT JUST CREATED: nothing here looks a workspace up by its
+ * address or a person up by their email, both of which the app's login can re-point (found by this change's
+ * review). And what makes a login a demo login is the `demo` mark in knotwork_private, which the app cannot write:
+ *   - a login that exists and is not marked demo (a real partner's, or one of unknown origin) is never given the
+ *     public password and never re-pointed: the whole call is refused;
+ *   - an account with a real enrolment or a signing passkey on file is refused.
+ * A public password must never reach a real person's login.
  */
-export async function ensureDemoLogins(c: pg.Client, orgSlug: string, limits: Limits = LIMITS): Promise<{ roles: string[]; warning: string | null }> {
+export async function ensureDemoLogins(c: pg.Client, demo: { orgId: string; partners: { userId: string; email: string }[] }, limits: Limits = LIMITS): Promise<{ roles: string[]; warning: string | null }> {
   return inTx(c, async () => {
-    const org = await one<{ id: string }>(c, 'SELECT "id" FROM "Org" WHERE "slug" = $1', [orgSlug]);
-    if (!org) throw new OperatorRefusal('No demo logins: that demo workspace is not seeded.');
-    await scopeTo(c, org.id);
-    const partners = (await c.query<{ id: string; email: string; isDemo: boolean }>(`SELECT u."id", u."email", u."isDemo" FROM "Membership" m JOIN "User" u ON u."id" = m."userId" WHERE m."orgId" = $1 AND m."role" = 'owner' ORDER BY u."email"`, [org.id])).rows;
-    if (!partners.length) throw new OperatorRefusal('No demo logins: that workspace has no partners.');
+    await scopeTo(c, demo.orgId);
+    if (!demo.partners.length) throw new OperatorRefusal('No demo logins: no partners were named.');
     const roles: string[] = [];
     let warning: string | null = null;
-    for (const user of partners) {
-      const password = DEMO_PARTNER_PASSWORDS[user.email];
-      if (!user.isDemo || !password) throw new OperatorRefusal(`No demo logins: ${user.email} is not a demo account with a public password.`);
-      const role = partnerRole(user.id);
+    for (const p of demo.partners) {
+      const password = DEMO_PARTNER_PASSWORDS[p.email];
+      const user = await one<{ isDemo: boolean; email: string }>(c, 'SELECT "isDemo", "email" FROM "User" WHERE "id" = $1', [p.userId]);
+      if (!password || !user?.isDemo || user.email !== p.email) throw new OperatorRefusal(`No demo logins: ${p.email} is not a demo account with a public password.`);
+      const member = await one<{ role: string }>(c, 'SELECT "role" FROM "Membership" WHERE "orgId" = $1 AND "userId" = $2', [demo.orgId, p.userId]);
+      if (member?.role !== 'owner') throw new OperatorRefusal(`No demo logins: ${p.email} is not a partner of that demo workspace.`);
+      if (await one(c, 'SELECT 1 FROM "PartnerEnrolment" WHERE "userId" = $1 UNION ALL SELECT 1 FROM "PartnerCredential" WHERE "userId" = $1', [p.userId])) throw new OperatorRefusal(`No demo logins: ${p.email} has a real enrolment or a signing passkey on file.`);
+      const role = partnerRole(p.userId);
+      const marks = (await c.query<{ demo: boolean }>('SELECT demo FROM knotwork_private.partner_role WHERE role_name = $1', [role])).rows;
       if (await roleExists(c, role)) {
-        // Repair it (the password is public and fixed). A login made by another role (a laptop's seed runs as the
-        // owner; the provisioner administers only what it created) cannot be altered from here: it is left as it is
-        // and only its mapping row is moved.
+        if (!marks.length || marks.some((m) => !m.demo)) throw new OperatorRefusal(`No demo logins: the login ${role} exists and is not marked as a demo login. A public password is never given to it.`);
+        // Set the public password again where this connection may (it administers only the logins it created; a
+        // laptop's seed runs as the owner). Where it may not, the login is left as it is and only its row moves.
         await c.query('SAVEPOINT demo_login');
         try {
-          await c.query(`ALTER ROLE "${role}" ${PARTNER_ATTRS} PASSWORD '${password}'`);
+          await c.query(`ALTER ROLE "${role}" PASSWORD '${password}'`);
         } catch (e) {
           if ((e as { code?: string }).code !== '42501') throw e;
           await c.query('ROLLBACK TO SAVEPOINT demo_login');
         }
       } else {
+        if (marks.some((m) => !m.demo)) throw new OperatorRefusal(`No demo logins: ${role} is recorded as a real partner's login.`);
         ({ warning } = await checkCap(c, limits));
         await createPartnerRole(c, role, password);
       }
       // A demo workspace is rebuilt with a new id by every seed: the login follows it and keeps no older workspace.
-      await c.query('DELETE FROM knotwork_private.partner_role WHERE role_name = $1', [role]);
-      await c.query(`INSERT INTO knotwork_private.partner_role (role_name, user_id, org_id, state) VALUES ($1, $2, $3, 'active')`, [role, user.id, org.id]);
+      await c.query('DELETE FROM knotwork_private.partner_role WHERE role_name = $1 AND demo', [role]);
+      await c.query(`INSERT INTO knotwork_private.partner_role (role_name, user_id, org_id, state, demo) VALUES ($1, $2, $3, 'active', true)`, [role, p.userId, demo.orgId]);
       roles.push(role);
     }
     return { roles, warning };

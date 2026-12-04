@@ -18,6 +18,13 @@ export function relayAllowed(databaseUrl: string | undefined, e: Record<string, 
   }
   if (!/^postgres(ql)?:$/.test(url.protocol)) return false;
   // A `host=` query parameter overrides the URL's host for the pg driver; a URL that carries one is not literally local.
-  if (url.searchParams.has('host') || url.searchParams.has('hostaddr')) return false;
+  if (['host', 'hostaddr', 'port', 'service'].some((k) => url.searchParams.has(k))) return false;
   return LOCAL_HOSTS.includes(url.hostname);
 }
+
+/**
+ * A second condition, on the request itself (found by this change's review): the page or request must have been
+ * addressed to localhost too. A deployment that is not on Vercel and reaches its database through a proxy on
+ * 127.0.0.1 passes the test above; it is not served AT localhost, so the relay still does not exist there.
+ */
+export const servedLocally = (hostHeader: string | null | undefined): boolean => LOCAL_HOSTS.includes((hostHeader ?? '').replace(/:\d+$/, '').toLowerCase());

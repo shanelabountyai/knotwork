@@ -158,24 +158,26 @@ Postgres login. The app never holds a partner's password, the provisioner's, or 
 
 ### For each partner
 
-1. They open **Signing**, create a signing passkey, and read you the 16-character fingerprint **themselves**, by
-   phone or in person. Not in a message from the app.
+1. They open **Signing** from the Approvals page **of the wedding they are a partner of**, create a signing passkey,
+   and read you the 16-character fingerprint **themselves**, by phone or in person. Not in a message from the app.
+   The fingerprint covers the person, that wedding and the new password.
 2. You run, with what they read out:
    ```sh
    ALLOW_CLOUD_DB=1 KNOTWORK_PROVISIONER_URL='<provisioner url>' KNOTWORK_OPERATOR_KEY_FILE=~/…/knotwork-operator-key.json \
      npx tsx scripts/knotwork/operator/enrol.ts --email <their email> --workspace <slug> --fingerprint "<what they read>"
    ```
-   It refuses unless the fingerprint matches what was sealed and the person is an owner of that workspace. **If it
-   says the fingerprint does not match, do not retry with another value: have them start again.** A mismatch is what
-   a forged enrolment looks like.
+   It refuses unless the fingerprint matches that person, that workspace and what was sealed, and the person is an
+   owner of the workspace; it then prints the account and workspace ids it enrolled. **If it says the fingerprint
+   does not match, do not retry with another value: have them start again.** A mismatch is what a forged enrolment,
+   or an email or workspace address re-pointed in the database, looks like.
 3. A further device needs no operator step: the partner adds it from a device that can already sign.
-4. A partner of a second wedding: `enrol.ts --email … --workspace <the other slug> --add-workspace`.
+4. A partner of a second wedding cannot be enrolled for it yet: one login, one workspace (D-242). Not built.
 
 ### When something goes wrong
 
 | Situation | What to do |
 |---|---|
-| A partner lost every signing device | `reset.ts --email <their email>`, then they enrol again from step 1 (a new passkey, a new fingerprint). Nothing the app or the other partner holds can do this |
+| A partner lost every signing device | `reset.ts --email <their email>` first changes nothing and names the account, login and workspace that email leads to; if that is the person, run it again with `--confirm <that login>`. Then they enrol again from step 1 (a new passkey, a new fingerprint). Nothing the app or the other partner holds can do this |
 | A workspace or an account was deleted | Its login still exists and still counts toward the host's role limit. `sweep.ts` lists such logins; `sweep.ts --apply` removes them |
 | The enrol script warns about the number of roles | It warns from 400 and refuses at 490 (Neon allows 500 a branch). Nobody enrolled is affected. Getting past it is your decision (PR #10, section 8, question 4) |
 | A device says its passkey "cannot hold a signing key" | That authenticator gives no PRF value. It is refused; there is no recovery code and no server-held copy (your answer 2). A phone's built-in passkey or a security key works |
@@ -186,8 +188,11 @@ Postgres login. The app never holds a partner's password, the provisioner's, or 
 - Put `KNOTWORK_OWNER_URL`, `KNOTWORK_PROVISIONER_URL` or the operator key file anywhere the app or CI can read.
 - Create a preview or development branch from a Neon branch that holds real partners: a child branch is understood
   to copy its parent's roles and passwords (not verified; PR #10, "Not verified").
-- Seed the demo couples on a database that holds real couples: demo logins have public passwords. They are good for
-  their own demo workspace only, but anyone who learns the host can connect as one and read the system catalogs.
+- Seed the demo couples on a database that holds real couples: demo logins have public passwords. The seed makes
+  them only for the workspace and accounts it has just created, and the scripts refuse to give a public password
+  to a login not marked as a demo one where the app cannot write; but the seed itself turns whichever account
+  holds a demo email address into a demo account, and anyone who learns the host can connect as a demo login and
+  read the system catalogs.
 
 ### What stays open (see the plan's "What is closed, and what is not")
 

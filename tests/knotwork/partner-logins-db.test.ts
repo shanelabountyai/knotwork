@@ -95,7 +95,7 @@ describe('the migration', () => {
     }
   });
   it('the two Prisma tables belong to a person and go with the account', async () => {
-    await fileEnrolment(c.a);
+    await fileEnrolment(c.a, c.orgId);
     await db.user.delete({ where: { id: c.helper } });
     expect(await db.partnerCredential.count({ where: { userId: c.a } })).toBe(1);
     await db.membership.deleteMany({ where: { userId: c.a } });
@@ -173,12 +173,12 @@ describe('the operator enrols a partner (Shane\'s answer 1), as a real non-super
   it('refusals: a wrong fingerprint, a helper, a stranger, a second time, a demo account; none creates a role', async () => {
     const key = await devOperatorKey();
     const before = await countRoles(own);
-    const filed = await fileEnrolment(c.a);
+    const filed = await fileEnrolment(c.a, c.orgId);
     const wrong = filed.fingerprint.replace(/^./, (ch) => (ch === '0' ? '1' : '0'));
     await expect(enrol(prov, { email: 'juniper@example.test', orgSlug: c.slug, fingerprint: wrong, operatorKey: key })).rejects.toThrow(/the fingerprint does not match/);
     await expect(enrol(prov, { email: 'nobody@example.test', orgSlug: c.slug, fingerprint: filed.fingerprint, operatorKey: key })).rejects.toThrow(/no account/);
     await expect(enrol(prov, { email: 'juniper@example.test', orgSlug: 'no-such-workspace', fingerprint: filed.fingerprint, operatorKey: key })).rejects.toThrow(/no workspace/);
-    await fileEnrolment(c.helper);
+    await fileEnrolment(c.helper, c.orgId);
     await expect(enrol(prov, { email: 'maple@example.test', orgSlug: c.slug, fingerprint: filed.fingerprint, operatorKey: key })).rejects.toThrow(/not a partner \(owner\) of that workspace/);
     await expect(enrol(prov, { email: 'rowan@example.test', orgSlug: c.slug, fingerprint: filed.fingerprint, operatorKey: key })).rejects.toThrow(/has not asked to be enrolled/);
     await db.user.update({ where: { id: c.b }, data: { isDemo: true } });
@@ -192,16 +192,16 @@ describe('the operator enrols a partner (Shane\'s answer 1), as a real non-super
   });
 
   it('attack 13: the app\'s login files or replaces an enrolment in a partner\'s name; the fingerprint check stops it', async () => {
-    const real = await fileEnrolment(c.a); // Juniper read this fingerprint to the operator
+    const real = await fileEnrolment(c.a, c.orgId); // Juniper read this fingerprint to the operator
     const rw = await as(app.sys, app.password); // BYPASSRLS, like app_sys: it can write both enrolment tables
-    const forger = await fileEnrolment(c.b); // the forger's own password, sealed properly ...
+    const forger = await fileEnrolment(c.b, c.orgId); // the forger's own password, sealed properly ...
     const forged = await db.partnerEnrolment.findUniqueOrThrow({ where: { userId: c.b } });
     expect(await refusal(rw, 'UPDATE "PartnerEnrolment" SET "sealedKey" = $1 WHERE "userId" = $2', [forged.sealedKey, c.a])).toBeNull(); // ... and put under Juniper's name
     const key = await devOperatorKey();
     // Sealed for Rowan's id, filed under Juniper's: it does not even open for her.
     await expect(enrol(prov, { email: 'juniper@example.test', orgSlug: c.slug, fingerprint: real.fingerprint, operatorKey: key })).rejects.toThrow(/does not open with this operator key for this person/);
     // The forger seals their password for Juniper's id instead: it opens, and its fingerprint is not the one Juniper read out.
-    const second = await fileEnrolment(c.a);
+    const second = await fileEnrolment(c.a, c.orgId);
     expect(second.fingerprint).not.toBe(real.fingerprint);
     await expect(enrol(prov, { email: 'juniper@example.test', orgSlug: c.slug, fingerprint: real.fingerprint, operatorKey: key })).rejects.toThrow(/the fingerprint does not match/);
     // Deleting her wrapped password locks her out; it enrols nobody.
@@ -212,7 +212,7 @@ describe('the operator enrols a partner (Shane\'s answer 1), as a real non-super
 
   it('sealed to another key, it does not open', async () => {
     const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
-    const filed = await fileEnrolment(c.a);
+    const filed = await fileEnrolment(c.a, c.orgId);
     await expect(enrol(prov, { email: 'juniper@example.test', orgSlug: c.slug, fingerprint: filed.fingerprint, operatorKey: pair.privateKey })).rejects.toThrow(/does not open with this operator key/);
   });
 
@@ -220,7 +220,7 @@ describe('the operator enrols a partner (Shane\'s answer 1), as a real non-super
     const a = await enrolPartner(prov, c.a, c.slug);
     const n = await countRoles(prov);
     expect(await checkCap(prov)).toEqual({ roles: n, warning: null }); // the real lines are 400 and 490
-    const filed = await fileEnrolment(c.b);
+    const filed = await fileEnrolment(c.b, c.orgId);
     const key = await devOperatorKey();
     await expect(enrol(prov, { email: 'rowan@example.test', orgSlug: c.slug, fingerprint: filed.fingerprint, operatorKey: key, limits: { warnAt: 1, refuseAt: n } })).rejects.toThrow(new RegExp(`this database has ${n} roles and enrolment stops at ${n}`));
     expect(await countRoles(prov)).toBe(n);
@@ -233,16 +233,38 @@ describe('the operator enrols a partner (Shane\'s answer 1), as a real non-super
     expect(lib).toMatch(/export const REFUSE_AT = 490;/);
   });
 
-  it('a second workspace is a second mapping row, the same login and password', async () => {
+  it('the fingerprint binds the person AND the workspace: a re-pointed address or email enrols nobody (the review\'s finding)', async () => {
+    const key = await devOperatorKey();
+    const filed = await fileEnrolment(c.a, c.orgId); // Juniper, on the page of HER wedding, read this out
+    // The app's login makes Juniper an owner of another workspace and swaps the two addresses, so the operator's
+    // routine command (--workspace <her wedding's address>) now resolves to the other one.
+    const target = await makeOrg('someone-elses-wedding');
+    await db.membership.create({ data: { orgId: target.id, userId: c.a, role: 'owner' } });
+    await db.org.update({ where: { id: c.orgId }, data: { slug: 'parked' } });
+    await db.org.update({ where: { id: target.id }, data: { slug: c.slug } });
+    await expect(enrol(prov, { email: 'juniper@example.test', orgSlug: c.slug, fingerprint: filed.fingerprint, operatorKey: key })).rejects.toThrow(/does not match this person, this workspace/);
+    await db.org.update({ where: { id: target.id }, data: { slug: 'someone-elses-wedding' } });
+    await db.org.update({ where: { id: c.orgId }, data: { slug: c.slug } });
+    // The emails of two accounts are swapped: the command names Juniper and resolves to Rowan, whose sealed password is his own.
+    await fileEnrolment(c.b, c.orgId);
+    await db.user.update({ where: { id: c.a }, data: { email: 'parked@example.test' } });
+    await db.user.update({ where: { id: c.b }, data: { email: 'juniper@example.test' } });
+    await expect(enrol(prov, { email: 'juniper@example.test', orgSlug: c.slug, fingerprint: filed.fingerprint, operatorKey: key })).rejects.toThrow(/does not match this person, this workspace/);
+    await db.user.update({ where: { id: c.b }, data: { email: 'rowan@example.test' } });
+    await db.user.update({ where: { id: c.a }, data: { email: 'juniper@example.test' } });
+    expect((await own.query('SELECT count(*)::int AS n FROM knotwork_private.partner_role')).rows[0].n).toBe(0);
+    // Unswapped, the same fingerprint enrols her, for her wedding only, and the script says which.
+    expect(await enrol(prov, { email: 'juniper@example.test', orgSlug: c.slug, fingerprint: filed.fingerprint, operatorKey: key })).toMatchObject({ role: partnerRoleName(c.a), userId: c.a, orgId: c.orgId });
+    const me = await as(partnerRoleName(c.a), filed.password);
+    expect(await refusal(me, SIGN, ['propose', target.id, uuid(), DIGEST('a')])).toMatch(NOT_ENROLLED);
+  });
+
+  it('one login, one workspace: a further workspace for the same person is refused (not built), with or without a new request', async () => {
     const a = await enrolPartner(prov, c.a, c.slug);
     const other = await makeOrg('second-wedding');
     await db.membership.create({ data: { orgId: other.id, userId: c.a, role: 'owner' } });
-    const key = await devOperatorKey();
-    await expect(enrol(prov, { email: 'juniper@example.test', orgSlug: other.slug, fingerprint: '', operatorKey: key })).rejects.toThrow(/already has a login/);
-    expect(await enrol(prov, { email: 'juniper@example.test', orgSlug: other.slug, fingerprint: '', operatorKey: key, addWorkspace: true })).toMatchObject({ role: a.role, created: false });
-    const me = await as(a.role, a.password);
-    expect(await refusal(me, SIGN, ['propose', other.id, uuid(), DIGEST('a')])).toBeNull();
-    expect(await refusal(me, SIGN, ['propose', c.orgId, uuid(), DIGEST('b')])).toBeNull();
+    await expect(enrol(prov, { email: 'juniper@example.test', orgSlug: other.slug, fingerprint: a.fingerprint, operatorKey: await devOperatorKey() })).rejects.toThrow(/already has a login/);
+    expect((await own.query('SELECT org_id FROM knotwork_private.partner_role WHERE role_name = $1', [a.role])).rows).toEqual([{ org_id: c.orgId }]);
   });
 
   it('ensureProvisioner refuses a weak password, never re-creates the role, and rotates only when asked', async () => {
@@ -405,7 +427,11 @@ describe('attack 12: an operator reset (Shane\'s Q4)', () => {
     await me.query(SIGN, ['approve', c.orgId, uuid(), DIGEST('b')]);
     await me.end();
 
-    expect(await reset(prov, { email: 'juniper@example.test' })).toEqual({ role: a.role, dropped: true, workspaces: 1, credentials: 1 });
+    // The email is app data: the first call changes nothing and says which login it leads to; the second names it.
+    await expect(reset(prov, { email: 'juniper@example.test' })).rejects.toThrow(new RegExp(`Nothing was reset\\. That email is account ${c.a}, login ${a.role}, enrolled for workspace ${c.orgId}\\.`));
+    await expect(reset(prov, { email: 'juniper@example.test', confirm: partnerRoleName(c.b) })).rejects.toThrow(/Nothing was reset/);
+    expect(await loginRefusal(a.role, a.password)).toBeNull();
+    expect(await reset(prov, { email: 'juniper@example.test', confirm: a.role })).toEqual({ role: a.role, dropped: true, workspaces: 1, credentials: 1 });
     expect(await loginRefusal(a.role, a.password)).toMatch(/password authentication failed|does not exist/);
     expect((await signatures()).map((s) => s.request_id)).toEqual([used]); // history stays; nothing unused is left to spend
     expect(await db.partnerCredential.count({ where: { userId: c.a } })).toBe(0);
@@ -416,10 +442,10 @@ describe('attack 12: an operator reset (Shane\'s Q4)', () => {
     expect(again.fingerprint).not.toBe(a.fingerprint);
     expect(await loginRefusal(again.role, a.password)).toMatch(/password authentication failed/);
     expect(await loginRefusal(again.role, again.password)).toBeNull();
-    expect(await fingerprintOf(again.k)).toBe(again.fingerprint);
+    expect(await fingerprintOf(again.k, c.a, c.orgId)).toBe(again.fingerprint);
   });
   it('resetting someone who never enrolled removes nothing and still leaves a line', async () => {
-    expect(await reset(prov, { email: 'rowan@example.test' })).toMatchObject({ dropped: false, workspaces: 0, credentials: 0 });
+    expect(await reset(prov, { email: 'rowan@example.test', confirm: partnerRoleName(c.b) })).toMatchObject({ dropped: false, workspaces: 0, credentials: 0 });
     await expect(reset(prov, { email: 'nobody@example.test' })).rejects.toThrow(/no account/);
   });
 });
@@ -448,11 +474,10 @@ describe('the sweep: logins left behind by a deleted workspace or account', () =
     expect((await sweep(prov, { apply: true })).dropped).toEqual([a.role]);
     expect(await sweep(prov)).toMatchObject({ stale: [], dropped: [] });
   });
-  it('a login still enrolled for another workspace keeps its role', async () => {
+  it('a login still mapped to another workspace keeps its role', async () => {
     const a = await enrolPartner(prov, c.a, c.slug);
     const other = await makeOrg('sweep-second');
-    await db.membership.create({ data: { orgId: other.id, userId: c.a, role: 'owner' } });
-    await enrol(prov, { email: 'juniper@example.test', orgSlug: other.slug, fingerprint: '', operatorKey: await devOperatorKey(), addWorkspace: true });
+    await own.query('INSERT INTO knotwork_private.partner_role (role_name, user_id, org_id) VALUES ($1, $2, $3)', [a.role, c.a, other.id]); // as an operator could by hand
     await db.org.delete({ where: { id: other.id } });
     expect((await sweep(prov, { apply: true })).dropped).toEqual([]);
     expect(await loginRefusal(a.role, a.password)).toBeNull();
@@ -484,18 +509,45 @@ describe('the demo couple (owner decision Q7): public logins, for the demo works
     expect((await own.query('SELECT org_id FROM knotwork_private.partner_role WHERE role_name = $1', [role])).rows).toEqual([{ org_id: rebuilt.id }]);
     expect(await loginRefusal(role, password)).toBeNull();
   });
-  it('as the provisioner too; and never for an account that is not a demo account', async () => {
+  it('a public password never reaches a login that is not marked demo where the app cannot write (the review\'s finding)', async () => {
     await resetAuthTables();
     await seedCouple();
-    expect((await ensureDemoLogins(prov, COUPLE.slug)).roles).toHaveLength(2);
-    await db.user.update({ where: { email: COUPLE.rowan.email }, data: { isDemo: false } });
-    await expect(ensureDemoLogins(prov, COUPLE.slug)).rejects.toThrow(/is not a demo account with a public password/);
+    const demo = await db.org.findUniqueOrThrow({ where: { slug: COUPLE.slug } });
+    const [juniper, rowan] = [await db.user.findUniqueOrThrow({ where: { email: COUPLE.juniper.email } }), await db.user.findUniqueOrThrow({ where: { email: COUPLE.rowan.email } })];
+    const partners = [{ userId: juniper.id, email: juniper.email }, { userId: rowan.id, email: rowan.email }];
+    expect((await own.query('SELECT bool_and(demo) AS demo, count(*)::int AS n FROM knotwork_private.partner_role')).rows).toEqual([{ demo: true, n: 2 }]);
+    expect((await ensureDemoLogins(prov, { orgId: demo.id, partners })).roles).toHaveLength(2); // again, as the provisioner: it may not alter the owner-made logins, and moves only their rows
+
+    // A real partner, enrolled for a real wedding. The app's login dresses her account up as Rowan's demo account
+    // and makes her an owner of the demo workspace; the seed's own ids are then replayed with hers.
+    const real = await makeOrg('a-real-wedding');
+    const nora = await addMember(real.id, 'owner', 'nora@example.test');
+    const enrolled = await enrolPartner(prov, nora.id, real.slug);
+    await db.user.update({ where: { id: rowan.id }, data: { email: 'parked@knotwork.demo.test' } });
+    await db.user.update({ where: { id: nora.id }, data: { email: COUPLE.rowan.email, isDemo: true } });
+    await db.membership.create({ data: { orgId: demo.id, userId: nora.id, role: 'member' } });
+    await own.query(`UPDATE "Membership" SET role = 'owner' WHERE "orgId" = $1 AND "userId" = $2`, [demo.id, nora.id]).catch(() => {}); // the freeze (another PR) may refuse this; either way:
+    await expect(ensureDemoLogins(prov, { orgId: demo.id, partners: [{ userId: nora.id, email: COUPLE.rowan.email }] })).rejects.toThrow(/has a real enrolment or a signing passkey on file|is not a partner of that demo workspace/);
+    await db.partnerEnrolment.deleteMany({ where: { userId: nora.id } }); // the app can delete those rows too ...
+    await db.partnerCredential.deleteMany({ where: { userId: nora.id } });
+    await db.membership.update({ where: { orgId_userId: { orgId: demo.id, userId: nora.id } }, data: { role: 'owner' } }).catch(() => {});
+    if ((await db.membership.findUnique({ where: { orgId_userId: { orgId: demo.id, userId: nora.id } } }))?.role === 'owner') {
+      await expect(ensureDemoLogins(prov, { orgId: demo.id, partners: [{ userId: nora.id, email: COUPLE.rowan.email }] })).rejects.toThrow(/exists and is not marked as a demo login/); // ... but not the mark
+    }
+    expect(await loginRefusal(enrolled.role, DEMO_PARTNER_PASSWORDS[COUPLE.rowan.email]!)).toMatch(/password authentication failed/);
+    expect(await loginRefusal(enrolled.role, enrolled.password)).toBeNull();
+    expect((await own.query('SELECT org_id, demo FROM knotwork_private.partner_role WHERE role_name = $1', [enrolled.role])).rows).toEqual([{ org_id: real.id, demo: false }]);
+
+    // The other way round: a demo login is never turned into a real one.
+    await db.user.update({ where: { id: juniper.id }, data: { isDemo: false } });
+    const filed = await fileEnrolment(juniper.id, demo.id);
+    await expect(enrol(prov, { email: COUPLE.juniper.email, orgSlug: COUPLE.slug, fingerprint: filed.fingerprint, operatorKey: await devOperatorKey() })).rejects.toThrow(/is a demo login with a public password/);
+    // Refusals of the call itself.
+    await expect(ensureDemoLogins(prov, { orgId: demo.id, partners: [] })).rejects.toThrow(/no partners were named/);
+    await expect(ensureDemoLogins(prov, { orgId: demo.id, partners: [{ userId: juniper.id, email: COUPLE.juniper.email }] })).rejects.toThrow(/is not a demo account with a public password/);
     await seedLifeCouple(); // the second demo couple gets its own two, for its own workspace
     const life = await db.org.findUniqueOrThrow({ where: { slug: LIFE_COUPLE.slug } });
     const sage = await db.user.findUniqueOrThrow({ where: { email: LIFE_COUPLE.sage.email } });
-    expect((await own.query('SELECT org_id FROM knotwork_private.partner_role WHERE role_name = $1', [partnerRoleName(sage.id)])).rows).toEqual([{ org_id: life.id }]);
-    await expect(ensureDemoLogins(prov, 'no-such-demo')).rejects.toThrow(/not seeded/);
-    const real = await addMember((await makeOrg('real-couple')).id, 'owner', 'real@example.test');
-    expect(await loginRefusal(partnerRoleName(real.id), DEMO_PARTNER_PASSWORDS[COUPLE.juniper.email]!)).toMatch(/password authentication failed|does not exist/);
+    expect((await own.query('SELECT org_id, demo FROM knotwork_private.partner_role WHERE role_name = $1', [partnerRoleName(sage.id)])).rows).toEqual([{ org_id: life.id, demo: true }]);
   });
 });

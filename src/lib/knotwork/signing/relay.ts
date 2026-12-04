@@ -8,7 +8,7 @@
 // is not logged, stored or returned.
 import pg from 'pg';
 import { z } from 'zod';
-import { relayAllowed } from './relay-guard';
+import { relayAllowed, servedLocally } from './relay-guard';
 import { partnerRoleName, SIGN_ACTIONS } from './roles';
 
 const Body = z.discriminatedUnion('op', [
@@ -22,13 +22,13 @@ export type RelayAnswer = { status: 404 | 400 } | { status: 200; body: { ok: tru
  * `databaseUrl` and `e` decide whether the relay exists at all; that is checked BEFORE the body is looked at, so on
  * any other host the password in a request is never read. `readBody` is called only once the relay is allowed.
  */
-export async function relay(databaseUrl: string | undefined, e: Record<string, string | undefined>, who: { userId: string; orgId: string; isPartner: boolean }, readBody: () => Promise<unknown>): Promise<RelayAnswer> {
-  if (!relayAllowed(databaseUrl, e) || !who.isPartner) return { status: 404 };
+export async function relay(databaseUrl: string | undefined, e: Record<string, string | undefined>, who: { userId: string; orgId: string; isPartner: boolean; host: string | null }, readBody: () => Promise<unknown>): Promise<RelayAnswer> {
+  if (!relayAllowed(databaseUrl, e) || !servedLocally(who.host) || !who.isPartner) return { status: 404 };
   const parsed = Body.safeParse(await readBody().catch(() => null));
   if (!parsed.success) return { status: 400 };
   const input = parsed.data;
   const url = new URL(databaseUrl!);
-  const client = new pg.Client({ host: url.hostname, port: Number(url.port || 5432), database: decodeURIComponent(url.pathname.slice(1)), user: partnerRoleName(who.userId), password: input.password, connectionTimeoutMillis: 5000 });
+  const client = new pg.Client({ host: url.hostname, port: Number(url.port || 5432), database: url.pathname.slice(1), user: partnerRoleName(who.userId), password: input.password, connectionTimeoutMillis: 5000 });
   client.on('error', () => {});
   try {
     await client.connect();

@@ -59,17 +59,18 @@ type Ctx = { orgId: string; userId: string; role: 'owner' };
  * for its own demo workspace only. Creating a role needs more than the app's login has, so this uses the
  * provisioner's URL when the operator supplies one, else the migration URL (the owner: a laptop's .env.local, CI).
  * With neither (a deployed app's own environment has neither) the seed still completes and says the logins were not
- * made; the operator then runs scripts/knotwork/operator/demo-logins.ts. Nothing needs these logins until the guards
+ * made; the operator then runs the seed with the provisioner's URL set. Nothing needs these logins until the guards
  * are switched on (plan step 5).
  */
-async function demoLogins(slug: string): Promise<string> {
+async function demoLogins(orgId: string, partners: { id: string; email: string }[]): Promise<string> {
   const url = process.env.KNOTWORK_PROVISIONER_URL || process.env.DIRECT_URL;
-  if (!url) return 'signing logins: NOT made (no KNOTWORK_PROVISIONER_URL or DIRECT_URL); run scripts/knotwork/operator/demo-logins.ts';
+  if (!url) return 'signing logins: NOT made (no KNOTWORK_PROVISIONER_URL or DIRECT_URL): run the seed again with one of them set';
   const { default: pg } = await import('pg');
   const c = new pg.Client({ connectionString: url });
   await c.connect();
   try {
-    const { roles } = await ensureDemoLogins(c, slug);
+    // The ids of the workspace and accounts this seed has just made: nothing is looked up by address or email.
+    const { roles } = await ensureDemoLogins(c, { orgId, partners: partners.map((p) => ({ userId: p.id, email: p.email })) });
     return `signing logins: ${roles.length} public demo logins, good for this workspace only`;
   } finally {
     await c.end();
@@ -314,7 +315,7 @@ export async function seedCouple(opts: { today?: Day } = {}): Promise<string[]> 
     `${COUPLE.rowan.email}  owner (partner)  (TOTP)`,
     `${COUPLE.maple.email}  member (helper: sees the budget)`,
     `${COUPLE.hazel.email}  member (helper: a funder, sees only her own pledge)`,
-    await demoLogins(COUPLE.slug),
+    await demoLogins(orgId, [juniper, rowan]),
   ];
 }
 
@@ -365,7 +366,7 @@ export async function seedLifeCouple(opts: { today?: Day } = {}): Promise<string
     `${LIFE_COUPLE.sage.email}  owner (partner)  (TOTP)`,
     `${LIFE_COUPLE.wren.email}  owner (partner)  (TOTP)`,
     `${LIFE_COUPLE.ivy.email}  member (helper: moderates the photos)`,
-    await demoLogins(LIFE_COUPLE.slug),
+    await demoLogins(orgId, [sage, wren]),
   ];
 }
 

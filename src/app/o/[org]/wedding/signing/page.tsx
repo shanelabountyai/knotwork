@@ -46,6 +46,7 @@ export default async function Signing({ params }: { params: Promise<{ org: strin
       <p role="status" aria-label="Enrolment">{STATE[state]}</p>
       <SigningPanel
         slug={ctx.slug}
+        orgId={ctx.orgId}
         me={{ id: me.id, email: me.email, name: me.name ?? '' }}
         enrolment={signing.enrolment}
         devices={signing.authenticators.map((a) => ({ credentialId: a.credentialId, wrappedKey: a.wrappedKey, label: a.label, added: showDay(dayOfDb(a.createdAt)) }))}

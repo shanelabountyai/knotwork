@@ -80,6 +80,10 @@ CREATE TABLE knotwork_private.partner_role (
   user_id     uuid        NOT NULL,
   org_id      uuid        NOT NULL,
   state       text        NOT NULL DEFAULT 'active',
+  -- A demo login has a PUBLIC password. Whether a login is one is recorded here, where the app's logins cannot
+  -- write, never read from "User"."isDemo" alone: the operator's scripts refuse to give a public password to, or
+  -- re-point, a login this table does not mark as a demo, and refuse to enrol a real partner on one that it does.
+  demo        boolean     NOT NULL DEFAULT false,
   enrolled_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT partner_role_pkey PRIMARY KEY (role_name, org_id),
   CONSTRAINT partner_role_state_check CHECK (state IN ('active', 'retired')),

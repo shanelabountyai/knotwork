@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fingerprintOf, fromB64, importOperatorPrivateKey, isOperatorPublicKey, isPassword, newKey, openSealed, passwordOf, prfSalt, sealToOperator, spoken, toB64, unwrapKey, wrapKey } from '@/lib/knotwork/signing/crypto';
 import { DEV_OPERATOR_PUBLIC_KEY, enrolmentKey, OPERATOR_PUBLIC_KEY } from '@/lib/knotwork/signing/operator-key';
-import { relayAllowed } from '@/lib/knotwork/signing/relay-guard';
+import { relayAllowed, servedLocally } from '@/lib/knotwork/signing/relay-guard';
 import { relay } from '@/lib/knotwork/signing/relay';
 import { DEMO_PARTNER_PASSWORDS, MAX_AUTHENTICATORS, partnerRoleName, SIGN_ACTIONS } from '@/lib/knotwork/signing/roles';
 import { isCredentialId, isSealedKey, isWrappedKey } from '@/lib/knotwork/signing/store';
@@ -18,9 +18,14 @@ describe('the key a passkey guards', () => {
     expect(k).toHaveLength(32);
     expect(isPassword(passwordOf(k))).toBe(true);
     expect(passwordOf(newKey())).not.toBe(passwordOf(k));
-    const fp = await fingerprintOf(k);
+    const ORG = '11111111-2222-4333-8444-555555555555';
+    const fp = await fingerprintOf(k, USER, ORG);
     expect(fp).toMatch(/^[0-9a-f]{16}$/);
-    expect(await fingerprintOf(k)).toBe(fp);
+    expect(await fingerprintOf(k, USER.toUpperCase(), ORG)).toBe(fp);
+    // It covers the person and the workspace as well as the password: change any one and it is another fingerprint.
+    expect(await fingerprintOf(k, USER, USER)).not.toBe(fp);
+    expect(await fingerprintOf(k, ORG, ORG)).not.toBe(fp);
+    expect(await fingerprintOf(newKey(), USER, ORG)).not.toBe(fp);
     expect(passwordOf(k)).not.toContain(fp); // a hash of it, not a piece of it
     expect(spoken('0123456789abcdef')).toBe('0123 4567 89ab cdef');
   });
@@ -105,6 +110,8 @@ describe('the localhost-only relay (Shane\'s answer 3): the database host is lit
     ['localhost as the database name of another host', 'postgresql://app:pw@db.example-host.com/localhost'],
     ['a host= parameter, which the driver would use instead', 'postgresql://app:pw@localhost:5432/knotwork?host=db.example-host.com'],
     ['a hostaddr= parameter', 'postgresql://app:pw@localhost:5432/knotwork?hostaddr=10.0.0.5'],
+    ['a port= parameter', 'postgresql://app:pw@localhost:5432/knotwork?port=6543'],
+    ['a service= parameter', 'postgresql://app:pw@localhost:5432/knotwork?service=elsewhere'],
     ['a socket path with no host', 'postgresql:///knotwork?host=/var/run/postgresql'],
     ['another scheme', 'https://localhost:5432/knotwork'],
     ['not a URL', 'localhost'],
@@ -119,17 +126,22 @@ describe('the localhost-only relay (Shane\'s answer 3): the database host is lit
     expect(relayAllowed(local, e)).toBe(false);
     expect(relayAllowed('postgresql://app:pw@127.0.0.1:5432/knotwork', e)).toBe(false);
   });
+  it('and the request itself must be addressed to localhost', () => {
+    for (const h of ['localhost', 'localhost:8400', '127.0.0.1:8400', 'LOCALHOST:3000']) expect(servedLocally(h), h).toBe(true);
+    for (const h of ['knotwork.example', 'localhost.example.com', '127.0.0.2', '[::1]:8400', '', null, undefined]) expect(servedLocally(h), String(h)).toBe(false);
+  });
   it('where it is refused, the relay is a 404 and the request body (the password) is never read', async () => {
     let read = 0;
     const body = async () => {
       read++;
       return { op: 'check', password: 'a'.repeat(64) };
     };
-    const who = { userId: USER, orgId: USER, isPartner: true };
+    const who = { userId: USER, orgId: USER, isPartner: true, host: 'localhost:8400' };
     expect(await relay('postgresql://app:pw@ep-cool-name-123456.us-east-2.aws.neon.tech/neondb', {}, who, body)).toEqual({ status: 404 });
     expect(await relay(local, { VERCEL: '1' }, who, body)).toEqual({ status: 404 });
     expect(await relay(undefined, {}, who, body)).toEqual({ status: 404 });
     expect(await relay(local, {}, { ...who, isPartner: false }, body)).toEqual({ status: 404 }); // a helper has no login to relay
+    for (const host of ['knotwork.example', 'localhost.example.com', 'evil-localhost', '10.0.0.5:8400', '', null]) expect(await relay(local, {}, { ...who, host }, body), String(host)).toEqual({ status: 404 }); // not addressed to localhost
     expect(read).toBe(0);
   });
 });

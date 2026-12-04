@@ -85,7 +85,7 @@ export async function dropPartnerLogins() {
 
 export type Filed = { k: Uint8Array<ArrayBuffer>; password: string; fingerprint: string; prf: Uint8Array<ArrayBuffer>; credentialId: string };
 /** What the enrolment page does in a partner's browser, with a random value standing in for the passkey's PRF output. */
-export async function fileEnrolment(userId: string, sealTo = DEV_OPERATOR_PUBLIC_KEY, sealFor = userId): Promise<Filed> {
+export async function fileEnrolment(userId: string, orgId: string, sealTo = DEV_OPERATOR_PUBLIC_KEY, sealFor = userId): Promise<Filed> {
   const k = newKey();
   const prf = crypto.getRandomValues(new Uint8Array(32));
   const credentialId = toB64(crypto.getRandomValues(new Uint8Array(16)));
@@ -93,11 +93,12 @@ export async function fileEnrolment(userId: string, sealTo = DEV_OPERATOR_PUBLIC
   await db.partnerEnrolment.deleteMany({ where: { userId } });
   await db.partnerEnrolment.create({ data: { userId, sealedKey: await sealToOperator(sealTo, k, sealFor) } });
   await db.partnerCredential.create({ data: { userId, credentialId, wrappedKey: await wrapKey(prf, k), label: 'test authenticator' } });
-  return { k, password: passwordOf(k), fingerprint: await fingerprintOf(k), prf, credentialId };
+  return { k, password: passwordOf(k), fingerprint: await fingerprintOf(k, userId, orgId), prf, credentialId };
 }
 /** Files an enrolment and has the operator approve it, as the provisioner. Returns the partner's password. */
 export async function enrolPartner(prov: pg.Client, userId: string, orgSlug: string): Promise<Filed & { role: string }> {
-  const filed = await fileEnrolment(userId);
+  const { id: orgId } = await db.org.findUniqueOrThrow({ where: { slug: orgSlug }, select: { id: true } });
+  const filed = await fileEnrolment(userId, orgId);
   const { email } = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true } });
   const { role } = await enrol(prov, { email, orgSlug, fingerprint: filed.fingerprint, operatorKey: await devOperatorKey() });
   return { ...filed, role };

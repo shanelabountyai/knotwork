@@ -609,7 +609,7 @@ describe('a Postgres login per partner (plan PR #10, step 4): the app holds no p
     expect(filesWith(/\bpg\.(Client|Pool)\b|from 'pg'/).filter((f) => !f.startsWith('src/core/') && !f.startsWith('src/modules/'))).toEqual([RELAY]);
     const text = strip(read(RELAY));
     // Allowed or not is decided before the body (the password) is read, and the login and workspace never come from the body.
-    expect(text.indexOf('if (!relayAllowed(databaseUrl, e) || !who.isPartner) return { status: 404 };')).toBeGreaterThan(-1);
+    expect(text.indexOf('if (!relayAllowed(databaseUrl, e) || !servedLocally(who.host) || !who.isPartner) return { status: 404 };')).toBeGreaterThan(-1);
     expect(text.indexOf('if (!relayAllowed(databaseUrl, e)')).toBeLessThan(text.indexOf('readBody()'));
     expect(text).toMatch(/user: partnerRoleName\(who\.userId\)/);
     expect(text).toMatch(/\[input\.action, who\.orgId, input\.requestId, input\.digest\]/);
@@ -620,7 +620,7 @@ describe('a Postgres login per partner (plan PR #10, step 4): the app holds no p
   it('the relay route is signed-in first, same-origin, and passes the real database URL and environment to the guard', () => {
     const text = strip(read(ROUTE));
     expect(text).toMatch(/export async function POST\(req: Request, \{ params \}: \{ params: Promise<\{ org: string \}> \}\) \{\n  const ctx = await requireOrg\(\(await params\)\.org\);\n  if \(!isSameOrigin\(req\.headers\)\) return new NextResponse\('Forbidden', \{ status: 403 \}\);/);
-    expect(text).toMatch(/await relay\(env\.DATABASE_URL, process\.env, \{ userId: ctx\.userId, orgId: ctx\.orgId, isPartner: isPartner\(ctx\.role\) \}, \(\) => req\.json\(\)\)/);
+    expect(text).toMatch(/await relay\(env\.DATABASE_URL, process\.env, \{ userId: ctx\.userId, orgId: ctx\.orgId, isPartner: isPartner\(ctx\.role\), host: req\.headers\.get\('host'\) \}, \(\) => req\.json\(\)\)/);
     const guard = strip(read('src/lib/knotwork/signing/relay-guard.ts'));
     expect(guard).toMatch(/const LOCAL_HOSTS: readonly string\[\] = \['localhost', '127\.0\.0\.1'\];/);
     expect(guard).toMatch(/if \(e\.VERCEL \|\| e\.VERCEL_ENV\) return false;/);

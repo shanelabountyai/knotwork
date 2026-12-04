@@ -29,14 +29,18 @@ type Device = { k: Uint8Array<ArrayBuffer>; prf: Uint8Array<ArrayBuffer>; creden
 /** What the page does in the browser for a new passkey. */
 async function device(k = newKey()): Promise<Device> {
   const prf = crypto.getRandomValues(new Uint8Array(32));
-  return { k, prf, credentialId: toB64(crypto.getRandomValues(new Uint8Array(20))), wrappedKey: await wrapKey(prf, k), fingerprint: await fingerprintOf(k) };
+  return { k, prf, credentialId: toB64(crypto.getRandomValues(new Uint8Array(20))), wrappedKey: await wrapKey(prf, k), fingerprint: '' };
 }
 const enrolInput = async (d: Device, userId: string, label = 'Laptop') => ({ op: 'enrol', credentialId: d.credentialId, wrappedKey: d.wrappedKey, sealedKey: await sealToOperator(DEV_OPERATOR_PUBLIC_KEY, d.k, userId), label });
-const approve = async (email: string, d: Device) => enrol(prov, { email, orgSlug: c.slug, fingerprint: d.fingerprint, operatorKey: await devOperatorKey() });
+/** The operator, with the fingerprint that person's page showed for this wedding. */
+const approve = async (email: string, d: Device) => {
+  const { id } = await db.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
+  return enrol(prov, { email, orgSlug: c.slug, fingerprint: await fingerprintOf(d.k, id, c.orgId), operatorKey: await devOperatorKey() });
+};
 const creds = (userId: string) => db.partnerCredential.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } });
-async function post(body: unknown, opts: { origin?: string; org?: string } = {}): Promise<{ status: number; json?: { ok: boolean; reason?: string; message?: string } }> {
+async function post(body: unknown, opts: { origin?: string; org?: string; host?: string } = {}): Promise<{ status: number; json?: { ok: boolean; reason?: string; message?: string } }> {
   try {
-    const r = await relayRoute(new Request(`http://${HOST}/o/${c.slug}/wedding/signing/relay`, { method: 'POST', headers: { host: HOST, origin: opts.origin ?? `http://${HOST}`, 'content-type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) }), { params: Promise.resolve({ org: opts.org ?? c.slug }) });
+    const r = await relayRoute(new Request(`http://${HOST}/o/${c.slug}/wedding/signing/relay`, { method: 'POST', headers: { host: opts.host ?? HOST, origin: opts.origin ?? `http://${opts.host ?? HOST}`, 'content-type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) }), { params: Promise.resolve({ org: opts.org ?? c.slug }) });
     return { status: r.status, json: r.status === 200 ? await r.json() : undefined };
   } catch (e) {
     if (e instanceof NavSignal && e.kind === 'notFound') return { status: 404 };
@@ -70,7 +74,7 @@ describe('enrolment through the page\'s action', () => {
     expect(await signingDevice(c.slug, await enrolInput(d, c.a))).toEqual({ ok: true });
     const stored = JSON.stringify([await creds(c.a), await db.partnerEnrolment.findMany()]);
     expect(stored).not.toContain(passwordOf(d.k));
-    expect(stored).not.toContain(d.fingerprint); // the fingerprint is kept nowhere
+    expect(stored).not.toContain(await fingerprintOf(d.k, c.a, c.orgId)); // the fingerprint is kept nowhere
     expect(await db.partnerEnrolment.findUniqueOrThrow({ where: { userId: c.a } })).toMatchObject({ state: 'pending' });
     expect(await creds(c.a)).toMatchObject([{ credentialId: d.credentialId, label: 'Laptop' }]);
 
@@ -213,6 +217,9 @@ describe('the localhost-only relay route (Shane\'s answer 3)', () => {
   it('it is not there for a helper, another workspace or another site, and takes nothing but its two shapes', async () => {
     expect((await post({ op: 'check', password: passwordOf(d.k) }, { origin: 'https://evil.example' })).status).toBe(403);
     expect((await post({ op: 'check', password: passwordOf(d.k) }, { org: 'no-such-workspace' })).status).toBe(404);
+    // Addressed to any name but localhost, it is not there either (a deployment behind a database proxy on 127.0.0.1).
+    expect((await post({ op: 'check', password: passwordOf(d.k) }, { host: 'knotwork.example' })).status).toBe(404);
+    expect((await post({ op: 'check', password: passwordOf(d.k) }, { host: '127.0.0.1:8400' })).status).toBe(200);
     for (const body of ['not json', { op: 'check' }, { op: 'check', password: 'x' }, { op: 'query', password: passwordOf(d.k), sql: 'SELECT 1' }, { op: 'sign', password: passwordOf(d.k), action: 'expire', requestId: crypto.randomUUID(), digest: DIGEST('a') }, { op: 'sign', password: passwordOf(d.k), action: 'approve', requestId: 'x', digest: DIGEST('a') }]) {
       expect((await post(body)).status, JSON.stringify(body)).toBe(400);
     }

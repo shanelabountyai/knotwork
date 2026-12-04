@@ -6,7 +6,10 @@
 //   wrapped  K under AES-GCM, keyed by HKDF of the passkey's PRF value. Kept by the server; useless without the passkey.
 //   sealed   K to the operator's P-256 public key (ephemeral ECDH, HKDF, AES-GCM), bound to the user id. Kept by the
 //            server until the operator approves; useless without the operator's private key.
-//   fingerprint  16 hex characters of SHA-256(K). Shown to the partner, told to the operator out of band, never stored.
+//   fingerprint  16 hex characters of SHA-256 over a tag, the user id, the WORKSPACE id and K. Shown to the partner,
+//            told to the operator out of band, never stored. Because it covers the person and the workspace, the
+//            operator's script matches it only if it resolved the same person and the same workspace the partner's
+//            page was on: an email or a workspace address re-pointed in the database gives a different fingerprint.
 const enc = new TextEncoder();
 type Bytes = Uint8Array<ArrayBuffer>;
 
@@ -38,7 +41,7 @@ export const newKey = (): Bytes => crypto.getRandomValues(new Uint8Array(KEY_BYT
 /** The Postgres password for K: 64 lowercase hex characters (256 bits; Neon asks for 60). */
 export const passwordOf = (k: Uint8Array) => toHex(k);
 export const isPassword = (s: string) => /^[0-9a-f]{64}$/.test(s);
-export const fingerprintOf = async (k: Bytes) => toHex(await sha256(k)).slice(0, 16);
+export const fingerprintOf = async (k: Bytes, userId: string, orgId: string) => toHex(await sha256(concat(enc.encode(`knotwork fingerprint v1|${userId.toLowerCase()}|${orgId.toLowerCase()}|`), k))).slice(0, 16);
 /** As a person reads it aloud: four groups of four. */
 export const spoken = (fp: string) => fp.match(/.{1,4}/g)?.join(' ') ?? fp;
 
