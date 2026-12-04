@@ -1,7 +1,7 @@
 # Knotwork: executive brief
 
 **Status: not deployed.** Knotwork is a portfolio build on synthetic data only. Nobody uses it, and it has no users,
-customers or results to report. This brief describes `main` at `6751ab6` (2 Dec 2026).
+customers or results to report. This brief describes `main` at `5344cad` (4 Dec 2026).
 
 ## At a glance
 
@@ -74,7 +74,7 @@ any real couple uses Knotwork, and the design is planned in PR #10.
 
 1. **A database login per person** (PR #10, a plan only). Shane answered its six open questions on 1 Dec 2026. Real
    couples wait for it.
-2. **The post-merge review fixes for the design round** (PR #15, in review).
+2. **The post-merge review fixes for the design round** (PR #15) are merged; D-211, D-212 and D-214 are open for Shane.
 3. **Before any real sends:**
    - delivery receipts and inbound STOP replies (no webhooks; not built);
    - a sending domain;

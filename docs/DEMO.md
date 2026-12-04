@@ -2,8 +2,7 @@
 
 Knotwork is **not deployed**. It is a portfolio build on **synthetic data only**: every person, household, vendor,
 address and amount in it is invented. This walkthrough runs on a laptop against a local database. It describes `main`
-at `6751ab6` (2 Dec 2026). Fixes from the post-merge review of PR #12 are **in review (PR #15)**, not on `main`. Where a
-stop will change once #15 merges, it says so.
+at `5344cad` (4 Dec 2026), which includes PR #15, the fixes from the post-merge review of PR #12.
 
 ## At a glance
 
@@ -138,8 +137,8 @@ timeout in the template's action harness). **None of these stops has been clicke
     - The Reception wall is pre-moderated. A guest's upload appears after approval.
     - Location data is stripped on the way in; only JPEG, PNG and WebP are accepted, up to 10 MB.
     - The wall can be paused.
-    - With "reduce motion" on, it changes photo every 20 s instead of 6 (D-206). On `main` a fresh upload can still
-      change it sooner. That is fixed in review (PR #15).
+    - With "reduce motion" on, it changes photo every 20 s instead of 6 (D-206), and a fresh upload waits for
+      that change (PR #15, D-210).
     - Verified by:
       - `photos.spec.ts`: "DEMO STORY: a guest opens the upload link, uploads a photo, and it appears on the moderated
         wall after approval";
@@ -168,7 +167,7 @@ timeout in the template's action harness). **None of these stops has been clicke
 
 15. **After the day.** `/o/sage-wren`, as Sage.
     - The home tile reads "N tasks done, M still open", with no lateness, and the life-admin card comes first (D-200).
-    - On `main`, the Plan row still shows a "Move the date" tab. It is removed in review (PR #15).
+    - The Plan row has no "Move the date" tab either (PR #15, D-210).
     - Verified by `design.spec.ts`: "DUX answers: a past wedding is calm, …".
 
 16. **Into life-admin mode, with both keys.** `/o/sage-wren`, Sage proposes and Wren approves.

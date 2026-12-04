@@ -97,7 +97,17 @@ Each PR number, merge commit and date below was checked with `gh api repos/shane
 - One migration pins `search_path` on every database function, so a temporary table can no longer answer a guard's
   question (D-209).
 
+## Post-merge review fixes. PR #15, merge `5344cad`, 4 Dec 2026. Not deployed
+
+- Fixes from the independent post-merge review of #12 (D-210 to D-212). No migration.
+  - no "Move the date" tab after the day;
+  - "1 task done";
+  - greeting tests that catch "Dear The …";
+  - under reduce-motion, a fresh upload waits for the 20 s change;
+  - the settings list inside `<main>`;
+  - the decision card takes focus.
+- On its first CI run, `ci (enforce)` hit the template harness's 180 s limit; it passed on one re-run (D-214).
+
 ## In review (not on `main`)
 
-- **PR #15:** fixes from the post-merge review of #12 (D-210 to D-212). No migration.
 - **PR #10:** a plan for per-person database logins. Docs only, open.

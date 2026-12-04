@@ -1,13 +1,13 @@
 # NEXT
 
-## ▶ 2026-12-02 (latest): post-merge review of #12 (fix PR #15) and the pre-live portfolio pack (this branch; draft PRs, not merged, not deployed)
+## ▶ 2026-12-02 (latest): post-merge review of #12 (fix PR #15) and the pre-live portfolio pack (this branch, draft; PR #15 merged 2026-12-04 as `5344cad` by Shane; not deployed)
 An unattended scheduled run (9:31 PM CT) on Shane's request in chat on 2026-12-01: (A) an independent post-merge review of
 PR #12, with fixes, then (B) the portfolio pack. Both branches were cut from `main` at `6751ab6`. PR #10, PR #11 and their
 branches, `design/dux` and `main` were not touched. Decisions: part A D-210 to D-212 (on PR #15), part B D-213 and D-214
 (here). Both add rows at the same place in `decisions.md`, so whichever merges second needs a trivial merge there.
 
 - **Review verdict (part A):** no must-fix, 5 should-fix, 6 nits. The full review is the comment on #12, posted
-  2026-12-02. Fixes are in **draft PR #15** "Knotwork: fixes from the post-merge review of #12" (no migration):
+  2026-12-02. Fixes are in **PR #15**, merged by Shane on 2026-12-04 (`5344cad`), "Knotwork: fixes from the post-merge review of #12" (no migration):
   - no "Move the date" tab after the day;
   - "1 task done";
   - greeting tests that can catch "Dear The …" again;
@@ -41,7 +41,7 @@ branches, `design/dux` and `main` were not touched. Decisions: part A D-210 to D
   - vitest: 1596 passed / 66 skipped / 2 failed, both in the harness file, which timed out at 180 s.
   - The PR bodies have the commands and the CI results.
 - **You:**
-  1. Re-run the failed CI job on #15 if it is still red (harness timeout, D-214), then decide D-214: patch the 180 s
+  1. #15 went green after one re-run and is merged. Decide D-214: patch the 180 s
      limit here or upstream.
   2. Read the review comment on #12, and decide D-211 and D-212.
   3. Click through `docs/DEMO.md`.

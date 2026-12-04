@@ -6,7 +6,8 @@ no running cost to measure. This file keeps three kinds of figure apart:
 - **limits:** caps written in the code;
 - **not measured:** everything else.
 
-It describes `main` at `6751ab6` (2 Dec 2026).
+It describes `main` at `5344cad` (4 Dec 2026). The CI figures are from `6751ab6`, the head of `main` when they were
+measured on 2 Dec 2026.
 
 ## Measured
 
