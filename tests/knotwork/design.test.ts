@@ -69,6 +69,13 @@ describe('the wedding tabs offer no dead end', () => {
     });
     expect(g.find((x) => x.text === 'Money')!.items.find((i) => i.text === 'Re-confirmations')!.count).toBe(1);
   });
+  it('DUX-1 (D-200, D-210): once the day has passed, Plan offers no "Move the date" tab, and the date pages still sit under Plan', () => {
+    const g = weddingTabs('s', { who: partner, past: true });
+    expect(map(g).Plan).toEqual(['Schedule', 'Contingency plans', 'Name change']);
+    expect(map(weddingTabs('s', { who: partner, past: false })).Plan).toContain('Move the date'); // the control
+    expect([currentGroup('/o/s/wedding/date', g)?.text, currentGroup('/o/s/wedding/date/insurance', g)?.text]).toEqual(['Plan', 'Plan']);
+    expect(tabs(html(createElement(WeddingNav, { slug: 's', who: partner, nav: { approvals: 0, flags: 0, past: true } })))).toEqual(['Home', 'Plan', 'Money', 'Guests', 'Approvals']);
+  });
   it('every page the 15 old tabs reached is still reached, at the same URL (no route renamed or removed)', () => {
     const hrefs = weddingTabs('s', { who: partner }).flatMap((x) => [x.href, ...x.items.map((i) => i.href)]);
     for (const p of ['/o/s', 'dashboard', 'schedule', 'budget', 'funding', 'vendors', 'guests', 'gifts', 'photos', 'contingency', 'name-change', 'approvals', 'flags', 'activity', 'helpers']) {

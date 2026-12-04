@@ -21,7 +21,7 @@ type Section = { key: string; text: string; root?: Page; pages: Page[]; also?: s
  * `root`: a top tab's own page that is not repeated in its second row (Home). `also`: paths that belong to the tab
  * without a tab of their own (the date-move insurance page sits under "Move the date" by its path already).
  */
-export function weddingTabs(slug: string, opts: { who?: Who; life?: boolean; counts?: { approvals: number; flags: number } } = {}): TabGroup[] {
+export function weddingTabs(slug: string, opts: { who?: Who; life?: boolean; past?: boolean; counts?: { approvals: number; flags: number } } = {}): TabGroup[] {
   const w = `/o/${slug}/wedding`;
   const home: Section = { key: 'home', text: 'Home', root: { path: `/o/${slug}`, text: 'Home', exact: true }, pages: [] };
   const approvals: Section = { key: 'approvals', text: 'Approvals', pages: [{ path: `${w}/approvals`, text: 'Approvals', cap: 'consent.view', count: opts.counts?.approvals }] };
@@ -36,7 +36,9 @@ export function weddingTabs(slug: string, opts: { who?: Who; life?: boolean; cou
     ]
     : [
       { ...home, pages: [{ path: `${w}/dashboard`, text: 'Progress', cap: 'schedule.view' }, { path: `${w}/activity`, text: 'Activity', cap: 'activity.view' }, { path: `${w}/helpers`, text: 'Helpers', cap: 'helpers.manage' }] },
-      { key: 'plan', text: 'Plan', pages: [{ path: `${w}/schedule`, text: 'Schedule', cap: 'schedule.view' }, { path: `${w}/date`, text: 'Move the date', cap: 'consent.propose' }, { path: `${w}/contingency`, text: 'Contingency plans', cap: 'contingency.view' }, { path: `${w}/name-change`, text: 'Name change', cap: 'namechange.own' }], also: [`${w}/archive`, `${w}/life`] },
+      // DUX-1 (D-200; post-merge review, D-210): once the day has passed "Move the date" is not offered as a tab either; the
+      // date page keeps its place under Plan by its path.
+      { key: 'plan', text: 'Plan', pages: [{ path: `${w}/schedule`, text: 'Schedule', cap: 'schedule.view' }, ...(opts.past ? [] : [{ path: `${w}/date`, text: 'Move the date', cap: 'consent.propose' as const }]), { path: `${w}/contingency`, text: 'Contingency plans', cap: 'contingency.view' }, { path: `${w}/name-change`, text: 'Name change', cap: 'namechange.own' }], also: [`${w}/archive`, `${w}/life`, ...(opts.past ? [`${w}/date`] : [])] },
       { key: 'money', text: 'Money', pages: [{ path: `${w}/budget`, text: 'Budget', cap: 'budget.view' }, { path: `${w}/vendors`, text: 'Vendors', cap: 'vendors.view' }, { path: `${w}/funding`, text: 'Funding', cap: 'funding.view' }, { path: `${w}/flags`, text: 'Re-confirmations', cap: 'vendors.view', count: opts.counts?.flags }] },
       { key: 'guests', text: 'Guests', pages: [{ path: `${w}/guests`, text: 'Guest list', cap: 'guests.view' }, { path: `${w}/guests/seating`, text: 'Seating', cap: 'guests.view' }, { path: `${w}/gifts`, text: 'Gifts', cap: 'gifts.view' }, { path: `${w}/photos`, text: 'Photos', cap: 'photos.view' }] },
       approvals,
@@ -65,10 +67,10 @@ export function weddingTabs(slug: string, opts: { who?: Who; life?: boolean; cou
  * Round 2 (D-173): five top tabs and the current one's pages as a second row (`WeddingTabs`, the client half, marks the
  * current tab from the path); a count is a badge whose words stay in the link's name ("Approvals (1)").
  */
-export function WeddingNav({ slug, counts, nav, life, mode, who }: { slug: string; counts?: { approvals: number; flags: number }; nav?: { approvals: number; flags: number }; life?: boolean; mode?: 'planning' | 'life'; who?: Who }) {
+export function WeddingNav({ slug, counts, nav, life, mode, who }: { slug: string; counts?: { approvals: number; flags: number }; nav?: { approvals: number; flags: number; past?: boolean }; life?: boolean; mode?: 'planning' | 'life'; who?: Who }) {
   const isLife = life || mode === 'life';
   // DUX-4: every page passes the view's counts (`nav`); a page that already worked them out may pass its own.
-  const groups = weddingTabs(slug, { who, life: isLife, counts: counts ?? nav });
+  const groups = weddingTabs(slug, { who, life: isLife, past: nav?.past, counts: counts ?? nav });
   if (isLife) {
     const base = `/o/${slug}/wedding`;
     return (
