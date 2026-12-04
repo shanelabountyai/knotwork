@@ -21,12 +21,23 @@ result is in "Local results". A local pass says the SQL is right on stock Postgr
    ```sh
    npm i --no-save @neondatabase/serverless@1.2.2
    ```
-   (`--no-save` leaves `package.json` and the lockfile alone. 1.2.2 is the version whose `index.mjs` was read
-   when the scripts were written.)
+   (`--no-save` leaves `package.json` and the lockfile alone, and a later `npm ci` removes the driver again. 1.2.2
+   is the version whose `index.mjs` was read when the scripts were written.)
 
 Every role, schema, table and function a spike makes is named `kwspike…`, and each script drops all of them when it
-starts and when it ends. Each prints one line per check: `PASS`, `FAIL` or `NOTE`, then a total; the exit code is 0
-only when every check passed. No script prints a URL or a password.
+starts and when it ends (if one is killed part-way, the next run of any spike drops what is left). Each prints one
+line per check: `PASS`, `FAIL` or `NOTE`, then a total; the exit code is 0 only when every check passed, and a run
+in which no check ran is a failure. No script prints a connection string or a password; each does print the
+database host name. **This repository is public: do not paste a host name, a network capture or a
+`Neon-Connection-String` header into the record below.**
+
+How a check is judged: "refused" means the database itself said no (an error with an SQLSTATE: permission denied, a
+wrong password, a guard's check). A request that never arrived (blocked, timed out, a network error) is reported as
+`error` and fails the check, whichever answer was expected. A spike refuses to run on a database that holds an app
+schema, and says so if the URL is a pooled (`-pooler`) one.
+
+**Any `FAIL` or `error` that has no row in a spike's table below is not decided: send the line back before building
+on that spike.** The times in the headings are guesses, not measurements.
 
 ## The spikes, in order
 
@@ -40,13 +51,16 @@ node scripts/knotwork/spikes/n1-createrole.mjs
 
 It makes a stand-in provisioner (`LOGIN CREATEROLE`), grants it the partner group `WITH ADMIN OPTION`, and as that
 provisioner creates, alters, resets and drops a partner login; then it checks what the provisioner and the partner
-must not be able to do (25 checks).
+must not be able to do (28 checks).
 
 | Result | Meaning | What the build does |
 |---|---|---|
-| 25 of 25 pass | Neon accepts the plan's `knotwork_provisioner` | Nothing changes: the operator scripts in step 4 use `knotwork_provisioner` |
+| 28 of 28 pass | Neon accepts the plan's `knotwork_provisioner` | Nothing changes: the operator scripts in step 4 use `knotwork_provisioner` |
 | **N1.1 fails** (Neon refuses `CREATEROLE` on a SQL role) | There is no provisioner on Neon | **The plan's fallback (section 3):** the operator scripts run as the owner role. Step 4's scripts take whichever URL you give them; set the owner URL where they ask for the provisioner's. Who holds the power does not change (you hold both) |
 | N1.1 passes, N1.4 fails | The provisioner cannot add members to the group | Same fallback: the owner creates partner roles |
+| N1.9 or N1.23 fails | The provisioner cannot reset or drop a login it made | Same fallback |
+| N1.3a, N1.3b, N1.21 or N1.22 fails | The host gave the provisioner or a partner login more than was asked for (an attribute, or membership of a group of the host's own) | **Stop.** Send the line back |
+| N1.10 or N1.11 fails on the first try | The host may cache a role's password for a while after it changes | Run N1 once more after a minute. If it then passes, write down the delay: it is how long an operator reset takes to bite, which the plan assumed is "immediately". Not a design failure |
 | Any of N1.12 to N1.20 fails | A provisioner or a partner reaches something it must not on Neon | **Stop.** Send the failing lines back; the role design needs another look before step 5 |
 
 ### N2 — may the owner create a `BYPASSRLS` login that owns nothing? (about a minute)
@@ -84,6 +98,8 @@ What happens: the script makes a login with no grants except two spike functions
 page (not the local server) connects to Neon with Neon's serverless driver over HTTPS and calls a `SECURITY DEFINER`
 function that returns `session_user`. The owner then looks at the signature table from its own side.
 
+The terminal's total counts every line the page reports, for every run; press Ctrl-C only after the last browser.
+
 | Result | Meaning | What the build does |
 |---|---|---|
 | N3.1, N3.2, N3.4 and N3.16 pass | A browser reaches Neon as a SQL-created login, and the database itself names that login | **Step 5 can be built** as the plan describes |
@@ -91,8 +107,12 @@ function that returns `session_user`. The owner then looks at the signature tabl
 | N3.1 passes, N3.2 fails (`session_user` is some pooled or proxy role) | The database cannot tell who is asking over HTTP | **Stop**, as above. Write down what `session_user` was |
 | Any of N3.5 to N3.11 fails | A no-grant login reaches more on Neon than on stock Postgres | **Stop**; send the lines back |
 
-Write down, from the Network tab, for the request to the database host: its URL (host and path only), whether an
-`OPTIONS` preflight was sent before it, and the value of `access-control-allow-origin` on the response. That is the
+Write down (privately, not in this file), from the Network tab, for the request the page makes to Neon: which host
+it went to, whether an `OPTIONS` preflight was sent before it, and the value of `access-control-allow-origin` on
+the response. **The host may not be your endpoint's own:** the driver's `index.mjs` (1.2.2) builds its address by
+replacing the first label of the host with `api.`, so the request is expected to go to a regional `api.…` host
+shared by other Neon projects, with the connection string in a request header. If that is what you see, say so
+when you report N3: step 5's `connect-src` rule would have to name that shared host. That is the
 "CORS behaviour" the plan asks for; it decides the `connect-src` rule step 5 adds. Then run it once more in each
 browser a partner is likely to use (Safari and Chrome at least). N3.12 to N3.14 are notes: what the login can see.
 
@@ -137,8 +157,10 @@ Checklist, one row per device and browser in the record below:
    the first (press 1), wait for it to sync, open the page on the second, press 3, pick that passkey. Compare the
    two fingerprints by eye. Same or different: write it down. The build does not rely on "same" (every further
    device is added as a further authenticator), so "different" is a finding, not a stop.
-4. **One cross-device run**: on a laptop, press 3 and choose "use a phone" (the QR flow). Note whether a value came
-   back.
+4. **One cross-device run**: the phone needs a passkey for this host name first (make one on the phone with
+   press 1, and note its fingerprint from press 2). Then on a laptop, press 3 and choose "use a phone" (the QR
+   flow). Note whether a value came back **and whether its fingerprint is the one the phone showed directly**; the
+   plan's own table records wrong values in this flow on some phone versions.
 5. Repeat 1 and 2 on the second person's main device.
 6. Delete the throwaway passkeys from each password manager.
 
@@ -158,7 +180,7 @@ Checklist, one row per device and browser in the record below:
 | N3 (first browser) | | | | origin, preflight yes/no, `access-control-allow-origin`: |
 | N3 (second browser) | | | | |
 | N4 warm | | | | |
-| N4 cold | | | | |
+| N4 cold (timed from Node as the owner, not from a browser) | | | | |
 | P1 (device 1) | | | | |
 | P1 (device 2) | | | | |
 | P1 (one synced passkey, two devices) | | | | |
@@ -172,9 +194,9 @@ local database.
 
 | Spike | Command | Result here | What that does and does not show |
 |---|---|---|---|
-| N1 | `n1-createrole.mjs` | 25 of 25 checks passed, exit 0 | Stock Postgres 17 accepts the provisioner design, including the admin-option rule of Postgres 16+. Says nothing about whether Neon accepts `CREATEROLE` |
+| N1 | `n1-createrole.mjs` | 28 of 28 checks passed, exit 0 | Stock Postgres 17 accepts the provisioner design, including the admin-option rule of Postgres 16+. Says nothing about whether Neon accepts `CREATEROLE` |
 | N2 | `n2-bypassrls.mjs` | 14 of 14 checks passed, exit 0 | A non-owner `BYPASSRLS` login is bound by a trigger on stock Postgres. Here the owner is a superuser; on Neon it is not |
 | N3 | `n3-browser/serve.mjs --direct` | 12 of 12 checks passed, exit 0 (`session_user=kwspike_browser`, `current_user=postgres` inside the function) | The SQL only, over an ordinary connection. **The browser route was not exercised**: a local Postgres has no HTTPS SQL endpoint |
-| N3 page | `serve.mjs`, the page opened in headless Chromium | the page loaded the driver, ran, and reported every check as failed with "Failed to fetch", and the terminal printed the report | Only that the page and the local server work end to end. Not N3 |
+| N3 page | `serve.mjs`, the page opened in headless Chromium | the page loaded the driver and ran; all 15 checks were reported `FAIL` as `error` ("Failed to fetch"), none as a pass; the terminal counted them (0 of 16, exit 1); a cross-origin post to the local server got 403 | Only that the page and the local server work end to end. Not N3 |
 | N4 | `n4-connections.mjs --direct` | with two connections open a third was refused: `too many connections for role "kwspike_n4"`; after closing, a new one connected | `CONNECTION LIMIT` on direct connections. Nothing about Neon's HTTP endpoint, its pooler, lingering or timing |
 | P1 | the page in Playwright's Chromium with a DevTools virtual authenticator | `hasPrf: true`: a value at creation, the same fingerprint on three uses, the wrapped secret unwrapped. `hasPrf: false`: `prf.enabled` false, no value, the refusal line shown | The page's logic. **No real authenticator, device or password manager was used** |

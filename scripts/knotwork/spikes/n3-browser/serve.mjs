@@ -15,7 +15,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { asLogin, cleanup, connect, host, isLocal, ownerUrl, password, report, version, where } from '../lib.mjs';
+import { asLogin, cleanup, connect, host, isLocal, onCrash, ownerUrl, password, report, scratchOnly, version, where } from '../lib.mjs';
 import { BROWSER_ROLE, line, runChecks } from './checks.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -25,6 +25,8 @@ const PORT = Number(process.env.SPIKE_PORT ?? 8410);
 const url = ownerUrl();
 const owner = await connect(url);
 const r = report(direct ? 'N3 (direct connection, SQL only: NOT the browser route)' : 'N3', `${where(url)}, Postgres ${await version(owner)}`);
+await scratchOnly(owner, url);
+onCrash(owner, 'N3');
 await cleanup(owner);
 
 const pw = password();
@@ -72,7 +74,11 @@ if (direct) {
   }
   if (isLocal(url)) console.log('NOTE  this is a LOCAL database: the page will fail, because a local Postgres has no HTTPS SQL endpoint. Use --direct locally.');
   const files = { '/': ['index.html', 'text/html'], '/checks.mjs': ['checks.mjs', 'text/javascript'] };
+  let runs = 0;
   const server = createServer((req, res) => {
+    // Only a page opened at this address may talk to this server (not another site through this machine's browser).
+    if (!['127.0.0.1', 'localhost'].includes((req.headers.host ?? '').split(':')[0])) return res.writeHead(403).end();
+    if (req.method === 'POST' && req.headers.origin !== `http://${req.headers.host}`) return res.writeHead(403).end();
     if (req.method === 'GET' && req.url === '/neon.mjs') return res.writeHead(200, { 'content-type': 'text/javascript' }).end(readFileSync(driver));
     if (req.method === 'GET' && req.url === '/config.json') {
       return res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ host: host(url), url: asLogin(url, BROWSER_ROLE, pw), wrongUrl: asLogin(url, BROWSER_ROLE, password()) }));
@@ -81,10 +87,18 @@ if (direct) {
       let body = '';
       req.on('data', (d) => (body += d));
       req.on('end', async () => {
-        const got = JSON.parse(body);
+        let got;
+        try {
+          got = JSON.parse(body);
+          if (!Array.isArray(got.results)) throw new Error('no results');
+        } catch {
+          return res.writeHead(400).end();
+        }
+        runs++;
         console.log(`\nResults reported by the page at ${got.origin}\n  ${got.userAgent}`);
-        got.results.forEach((x) => console.log(line(x)));
-        console.log(`${got.wrong === 'works' ? 'FAIL' : 'PASS'}  N3.15 a wrong password is refused  (got: ${got.wrong})`);
+        // Every line the page reports counts toward this terminal's total and exit code.
+        got.results.forEach((x) => (x.expect === 'note' && x.ok ? console.log(line(x)) : r.fact(`${x.name} [run ${runs}]`, !!x.ok, `expected: ${x.expect}; got: ${x.got}${x.detail ? `: ${x.detail}` : ''}; ${x.ms} ms`)));
+        r.fact(`N3.15 a wrong password is refused [run ${runs}]`, got.wrongOk === true, `got: ${got.wrong}`);
         console.log(`NOTE  round trips for 5 further calls, ms: ${got.times.join(', ') || 'none completed'}`);
         await ownerSide();
         console.log('\nWrite the lines above into SPIKES.md\'s record table. Run again in another browser, or press Ctrl-C to clean up.');
@@ -97,9 +111,15 @@ if (direct) {
     return res.writeHead(200, { 'content-type': f[1] }).end(readFileSync(join(here, f[0])));
   });
   server.listen(PORT, '127.0.0.1', () => console.log(`N3: open http://127.0.0.1:${PORT} in the browser under test. Ctrl-C to clean up.`));
-  process.on('SIGINT', async () => {
-    server.close();
-    await finish();
-    process.exit();
-  });
+  let stopping = false;
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+    process.on(signal, async () => {
+      if (stopping) return;
+      stopping = true;
+      server.close();
+      if (!runs) console.log('\nNo page reported a result.');
+      await finish();
+      process.exit();
+    });
+  }
 }

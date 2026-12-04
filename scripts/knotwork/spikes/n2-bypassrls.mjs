@@ -2,11 +2,13 @@
 // future `app_sys`), does it cross row-level security, and is it still bound by triggers it does not own?
 //   SPIKE_OWNER_URL=<owner URL of a scratch database> node scripts/knotwork/spikes/n2-bypassrls.mjs
 // The second half of N2 ("the enforce suite passes with it as the system URL") is a hand step in SPIKES.md.
-import { asLogin, cleanup, connect, ownerUrl, password, report, tryQuery, version, where } from './lib.mjs';
+import { asLogin, cleanup, connect, onCrash, ownerUrl, password, report, scratchOnly, tryQuery, version, where } from './lib.mjs';
 
 const url = ownerUrl();
 const owner = await connect(url);
 const r = report('N2', `${where(url)}, Postgres ${await version(owner)}`);
+await scratchOnly(owner, url);
+onCrash(owner, 'N2');
 await cleanup(owner);
 
 const sysPw = password();
@@ -14,7 +16,7 @@ const rwPw = password();
 
 const made = await tryQuery(owner, `CREATE ROLE kwspike_sys LOGIN BYPASSRLS NOSUPERUSER NOCREATEROLE NOCREATEDB PASSWORD '${sysPw}'`);
 if (!r.check('N2.1 the owner creates a SQL login with BYPASSRLS', 'works', made)) {
-  r.note('FALLBACK: there is no app_sys on this host. DATABASE_URL_SYSTEM stays the owner and Q2\'s second half (no owner URL in the running app) is NOT met; that comes back to Shane (SPIKES.md, N2).');
+  r.note('NO FALLBACK IS DECIDED: there is no app_sys on this host, so Q2\'s second half (no owner URL in the running app) cannot be met here as planned. That comes back to Shane (SPIKES.md, N2).');
   await cleanup(owner);
   await owner.end();
   r.done();

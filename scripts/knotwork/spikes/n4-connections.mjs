@@ -11,7 +11,7 @@
 //              it says nothing about Neon's HTTP endpoint or its pooler)
 //
 // This spike MEASURES; it has no pass or fail except "it ran". What to write down: docs/knotwork/SPIKES.md.
-import { asLogin, cleanup, connect, isLocal, ownerUrl, password, tryQuery, version, where } from './lib.mjs';
+import { asLogin, cleanup, connect, isLocal, onCrash, ownerUrl, password, scratchOnly, tryQuery, version, where } from './lib.mjs';
 
 const url = ownerUrl();
 const direct = process.argv.includes('--direct');
@@ -38,12 +38,16 @@ if (cold) {
   const warm = [];
   for (let i = 0; i < 5; i++) { const t = Date.now(); await sql.query('SELECT 1'); warm.push(Date.now() - t); }
   console.log(`N4.cold the next five: ${stats(warm)}`);
+  console.log('NOTE  timed from Node as the owner login, not from a browser as a partner login: a first look at the wake time only.');
   console.log('NOTE  this is only a cold start if the console showed the compute suspended before you ran it.');
   process.exit(0);
 }
 
+const neon = direct ? null : await driver(); // before anything is created: a missing driver must leave nothing behind
 const owner = await connect(url);
 console.log(`N4 on ${where(url)}, Postgres ${await version(owner)}${direct ? ' (direct connections only)' : ''}`);
+await scratchOnly(owner, url);
+onCrash(owner, 'N4');
 await cleanup(owner);
 const pw = password();
 await owner.query(`CREATE ROLE kwspike_n4 LOGIN NOSUPERUSER NOCREATEROLE NOBYPASSRLS CONNECTION LIMIT 2 PASSWORD '${pw}'`);
@@ -63,7 +67,7 @@ if (direct) {
   console.log(`N4.direct after closing them, a new one is: ${after}`);
 } else {
   if (isLocal(url)) console.log('NOTE  a local Postgres has no HTTPS SQL endpoint; the HTTP parts below will fail. Use --direct locally.');
-  const sql = (await driver())(roleUrl);
+  const sql = neon(roleUrl);
   try {
   // 1. Warm round trips.
   const first = Date.now();
@@ -77,13 +81,13 @@ if (direct) {
 
   // 2. At the connection limit: six statements at once, each holding its connection for three seconds.
   let peak = 0;
-  const watch = setInterval(async () => { peak = Math.max(peak, (await open()).n); }, 250);
+  const watch = setInterval(() => { open().then((o) => { peak = Math.max(peak, o.n); }, () => {}); }, 250);
   const t = Date.now();
   const six = await Promise.all(Array.from({ length: 6 }, () => tryQuery({ query: (q) => sql.query(q) }, 'SELECT pg_sleep(3)')));
   clearInterval(watch);
-  const refused = six.filter((x) => x !== null);
+  const refused = six.filter((x) => x !== null).map((x) => `${x.code ? `[${x.code}] ` : ''}${x.message}`);
   console.log(`N4.4 six HTTP queries at once (CONNECTION LIMIT 2): ${6 - refused.length} worked, ${refused.length} refused, in ${Date.now() - t} ms; most connections seen at once: ${peak}`);
-  [...new Set(refused)].forEach((m) => console.log(`      refusal: ${m.split('\n')[0]}`));
+  [...new Set(refused)].forEach((m) => console.log(`      not completed: ${m}`));
   console.log('      (about 3 s total = they ran side by side; about 9 s = they queued two at a time)');
 
   // 3. How long the login's connection lingers with nothing using it.

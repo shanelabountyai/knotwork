@@ -23,7 +23,7 @@ database host (its URL, whether a CORS preflight <code>OPTIONS</code> was sent, 
 <pre id="out">Not run yet.</pre>
 <script type="module">
 import { neon } from '/neon.mjs';
-import { runChecks, line } from '/checks.mjs';
+import { failure, runChecks, line } from '/checks.mjs';
 
 const out = document.getElementById('out');
 const say = (t) => { out.textContent += `${t}\n`; };
@@ -41,8 +41,8 @@ document.getElementById('go').addEventListener('click', async () => {
 
   // A wrong password must be refused by the host, not by this page.
   let wrong = 'works';
-  try { await neon(cfg.wrongUrl, { disableWarningInBrowsers: true }).query('SELECT 1'); } catch (e) { wrong = `refused: ${String(e.message ?? e).split('\n')[0]}`; }
-  const wrongOk = wrong !== 'works';
+  let wrongOk = false;
+  try { await neon(cfg.wrongUrl, { disableWarningInBrowsers: true }).query('SELECT 1'); } catch (e) { const f = failure(e); wrongOk = f.refused; wrong = `${f.refused ? 'refused' : 'error'}: ${f.code ? `[${f.code}] ` : ''}${f.message}`; }
   say(`${wrongOk ? 'PASS' : 'FAIL'}  N3.15 a wrong password is refused  (got: ${wrong})`);
 
   // Five more calls, for a first look at the round trip (N4 measures it properly).
@@ -56,7 +56,7 @@ document.getElementById('go').addEventListener('click', async () => {
   say('');
   say(failed ? `N3 in this browser: ${failed} check(s) FAILED.` : 'N3 in this browser: every check passed. Now read the terminal: the owner checks the signature row from its side.');
   if (failed) out.classList.add('fail');
-  await fetch('/result', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ origin: location.origin, userAgent: navigator.userAgent, results, wrong, times }) });
+  await fetch('/result', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ origin: location.origin, userAgent: navigator.userAgent, results, wrong, wrongOk, times }) });
 });
 </script>
 </body>

@@ -19,25 +19,36 @@ export const CHECKS = [
   { name: 'N3.14 (note) whether it can create a temporary table', sql: 'CREATE TEMP TABLE kwspike_tmp (x int)', expect: 'note', show: () => 'yes' },
 ];
 
+/**
+ * Whether THE DATABASE said no (the same rule as lib.mjs `failure`, repeated here because the page cannot load `pg`):
+ * a five-character SQLSTATE that is not a connection failure. A blocked or failed request has none, and must never
+ * count as "refused": every "expected: refused" check would pass on a page that could not reach the host at all.
+ */
+export function failure(e) {
+  const message = (e instanceof Error ? e.message : String(e)).split('\n')[0];
+  const code = typeof e?.code === 'string' ? e.code : '';
+  return { message, code, refused: /^[0-9A-Z]{5}$/.test(code) && !code.startsWith('08') };
+}
+
 export async function runChecks(run) {
   const out = [];
   for (const c of CHECKS) {
     const started = Date.now();
     let rows = null;
-    let refusal = null;
+    let f = null;
     try {
       rows = await run(c.sql);
     } catch (e) {
-      refusal = (e instanceof Error ? e.message : String(e)).split('\n')[0];
+      f = failure(e);
     }
     const ms = Date.now() - started;
-    const got = refusal === null ? 'works' : 'refused';
-    let ok = c.expect === 'note' ? true : got === c.expect;
+    const got = f === null ? 'works' : f.refused ? 'refused' : 'error';
+    let ok = c.expect === 'note' ? got !== 'error' : got === c.expect;
     if (ok && rows && c.test) ok = !!c.test(rows);
-    const detail = refusal ?? (rows && c.show ? c.show(rows) : '');
+    const detail = f ? `${f.code ? `[${f.code}] ` : ''}${f.message}` : rows && c.show ? c.show(rows) : '';
     out.push({ name: c.name, expect: c.expect, got, ok, detail, ms });
   }
   return out;
 }
 
-export const line = (r) => `${r.expect === 'note' ? 'NOTE' : r.ok ? 'PASS' : 'FAIL'}  ${r.name}  (${r.expect === 'note' ? '' : `expected: ${r.expect}; `}got: ${r.got}${r.detail ? `: ${r.detail}` : ''}; ${r.ms} ms)`;
+export const line = (r) => `${!r.ok ? 'FAIL' : r.expect === 'note' ? 'NOTE' : 'PASS'}  ${r.name}  (${r.expect === 'note' ? '' : `expected: ${r.expect}; `}got: ${r.got}${r.detail ? `: ${r.detail}` : ''}; ${r.ms} ms)`;
