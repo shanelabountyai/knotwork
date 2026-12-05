@@ -10,12 +10,13 @@ designated entry points take `signed[]` and answer `{ sign: [...] }` first (D-26
 **Last full unit run (before the fixes after it):** 34 fails; fixed since: invariants (8), structure (2), pure-helpers,
 seed-couple, partner-logins demo (2), guard-search-path definer list.
 **Left, in order:**
-1. Tests that forge requests by raw SQL now need signatures (`signNew` / `signRow` in `signing-logins.ts`):
-   `two-key` (lines ~199, ~256: `db.consentRequest.create` and the raw approve), `solo` (3), `secrecy-db` (1),
-   `guard-used-request` (1), `guard-search-path` (4 temp-table tests), `guard-d172` (`forged()` at ~58 must use both
-   partners' signatures; the "NOT closed, D-190" test at ~355 becomes the plan's attacks 1 to 4). Never weaken one.
+1. ~~Tests that forge requests by raw SQL~~ **done** (2026-12-05): `proposed()` + `signRow()` in `signing-logins.ts`;
+   solo's helper-proposed row is now refused at birth (asserted), and the proposer check is kept with a since-removed
+   partner's request; guard-d172's "NOT closed, D-190" test is now attacks 1 to 4, and fails with the trigger off.
+   Full run: 1724 passed, 6 failed = the five pg_hba ones below + the template harness at its fixed 180 s (alone it
+   passes in 158.6 s, inside D-214's 132-157 s on `main`: D-262, not this step).
 2. **Five fails are this laptop, not the code:** local Postgres `pg_hba.conf` is `trust`, so wrong passwords log in
-   (`partner-logins-db` enrol + reset, `runtime-roles`, `signing-db` relay wrong-password). CI uses passwords. Do not
+   (`partner-logins-db` enrol + reset + demo public password, `runtime-roles`, `signing-db` relay wrong-password). CI uses passwords. Do not
    edit pg_hba (shared by every project); say so in the PR.
 3. New `tests/knotwork/proven-actor.test.ts`: the plan's 16 attacks (section 7, "Tests"), as `app_rw`-shaped and
    `app_sys`-shaped (`appShaped()` in `signing.ts`), each failing with the trigger off (D-197's method), plus the

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { destroyOrg } from '@/app/o/[org]/settings/danger/actions';
 import { addCategory, addExpense, addVendor, approveRequest, createWedding, proposeBooking, proposeContract, proposeDateMove, proposeSettings } from '@/app/o/[org]/wedding/actions';
 import { proposeMode } from '@/app/o/[org]/wedding/life/actions';
@@ -9,7 +9,8 @@ import { addDays, dayOfDb, todayIn } from '@/lib/knotwork/days';
 import { previewDateMove } from '@/lib/knotwork/schedule/store';
 import { resetAuthTables } from '../helpers/auth';
 import { addMember, makeOrg } from '../helpers/org';
-import { as, db, goToDay, makeWedding, ok, outcome, ownerSql, type Couple } from './db';
+import { as, db, goToDay, makeWedding, ok, outcome, ownerSql, refused, type Couple } from './db';
+import { digestFor, proposed, signAs, signRow } from './signing-logins';
 
 // D-190 to D-197: the five findings D-172 recorded from the independent review of PR #8, attacked with raw SQL as the
 // owner role, past all application code, and each beside the legitimate path it must not refuse (two keys, solo mode,
@@ -54,9 +55,10 @@ async function spend(amount: string) {
   await ok(addExpense(c.slug, { categoryId, vendorId: '', description: 'Flowers', amount, paidOn: '' }));
   return approve('spend');
 }
-/** A request written and approved by raw SQL with the other partner named as decider: finding 1's remaining gap (D-190), used here only to build an approved request the app never executed. */
+/** A request written and approved by raw SQL, each step signed by the partner it names (D-265), used here only to build an approved request the app never executed. */
 async function forged(kind: string, payload: object, orgId = c.orgId, proposerId = c.a, deciderId = c.b) {
-  const r = await db.consentRequest.create({ data: { orgId, kind: kind as never, payload, summary: 'raw', proposerId, expiresAt: new Date(now().getTime() + 86_400_000) } });
+  const r = await db.consentRequest.create({ data: await proposed({ orgId, kind: kind as never, payload, summary: 'raw', proposerId, expiresAt: new Date(now().getTime() + 86_400_000) }) });
+  await signRow(deciderId, 'approve', r.id);
   await sql(`UPDATE "ConsentRequest" SET status = 'approved', "deciderId" = '${deciderId}', "decidedAt" = now(), "executedAt" = now() WHERE id = '${r.id}'`);
   return r.id;
 }
@@ -209,7 +211,7 @@ describe('finding 2 (D-193): a pending request cannot be burned by naming it', (
   it('a wedding is born naming no request', async () => {
     const org = await makeOrg('unborn');
     const a = (await addMember(org.id, 'owner', 'a@example.test')).id;
-    const r = await db.consentRequest.create({ data: { orgId: org.id, kind: 'change_date', payload: { from: '2027-01-01', to: '2027-02-01' }, summary: 'raw', proposerId: a, expiresAt: new Date(now().getTime() + 86_400_000) } });
+    const r = await db.consentRequest.create({ data: await proposed({ orgId: org.id, kind: 'change_date', payload: { from: '2027-01-01', to: '2027-02-01' }, summary: 'raw', proposerId: a, expiresAt: new Date(now().getTime() + 86_400_000) }) });
     const born = (col: string) => sql(`INSERT INTO "Wedding" (id, "orgId", title, date, "${col}", "updatedAt") VALUES (gen_random_uuid(), '${org.id}', 'x', '2027-02-01', '${r.id}', now())`);
     await expect(born('dateRequestId')).rejects.toThrow(/a wedding starts with no request/);
     await expect(born('settingsRequestId')).rejects.toThrow(/a wedding starts with no request/);
@@ -336,7 +338,7 @@ describe('finding 4 (D-195): a wedding is never deleted on its own', () => {
   });
 });
 
-describe('finding 1 (D-190), partly: the decider of an approval is a partner of the workspace', () => {
+describe('finding 1 (D-190, closed by D-265): the decider of an approval is a partner of the workspace, and signed it', () => {
   const approveAs = (id: string, deciderId: string) => sql(`UPDATE "ConsentRequest" SET status = 'approved', "deciderId" = '${deciderId}', "decidedAt" = now(), "executedAt" = now() WHERE id = '${id}'`);
 
   it('a helper, a partner of another workspace and a made-up id are refused as deciders', async () => {
@@ -352,13 +354,37 @@ describe('finding 1 (D-190), partly: the decider of an approval is a partner of 
     expect(await vendor()).toMatchObject({ status: 'booked', bookedRequestId: r.id });
   });
 
-  it('NOT closed, recorded in D-190: raw SQL naming the real other partner still passes (the database cannot know who is asking), and the proposer is not checked at all', async () => {
+  it('closed by the signatures (D-265, plan attacks 1 to 4): raw SQL cannot approve as the other partner, approve its own request, invent a proposer, or ride a session made for the other partner', async () => {
     await as(c.a);
     await ok(proposeBooking(c.slug, { id: vendorId }));
     const r = await pending('book_vendor');
-    await expect(approveAs(r.id, c.b)).resolves.toBe(1);
-    // One partner alone: a request "proposed" by a made-up id, approved under their own name (review, D-198).
-    await expect(forged('sign_contract', { vendorId, totalCents: 1 }, c.orgId, '00000000-0000-4000-8000-000000000002', c.a)).resolves.toEqual(expect.any(String));
+    const unsigned = /knotwork signature: the decider has not signed this approve/;
+    // 1. Naming the real other partner, with no signature.
+    await expect(approveAs(r.id, c.b)).rejects.toThrow(unsigned);
+    // 2. With the forger's own genuine signature: Juniper signs approve on her own request, and names Rowan.
+    await signRow(c.a, 'approve', r.id);
+    await expect(approveAs(r.id, c.b)).rejects.toThrow(unsigned);
+    // 3. A request with a made-up proposer, or with Rowan as proposer, signed by Juniper's own login.
+    const born = (proposerId: string, id = crypto.randomUUID()) =>
+      db.consentRequest.create({ data: { id, orgId: c.orgId, kind: 'sign_contract', payload: { vendorId, totalCents: 1 }, summary: 'raw', proposerId, expiresAt: new Date(now().getTime() + 86_400_000) } });
+    await expect(born('00000000-0000-4000-8000-000000000002')).rejects.toThrow(/only a partner of this workspace can ask/);
+    const asRowan = crypto.randomUUID();
+    const d = await digestFor({ id: asRowan, orgId: c.orgId, kind: 'sign_contract', proposerId: c.b, payload: { vendorId, totalCents: 1 }, summary: 'raw' });
+    expect(await signAs(c.a, c.orgId, { requestId: asRowan, action: 'propose', digest: d })).toBeNull();
+    await expect(born(c.b, asRowan)).rejects.toThrow(/the proposer has not signed this request/);
+    // 4. A session for Rowan (as() writes one) and the real action, unwrapped, given Juniper's signature: the database refuses.
+    await as(c.b);
+    const real = await vi.importActual<typeof import('@/app/o/[org]/wedding/actions')>('@/app/o/[org]/wedding/actions');
+    const first = (await real.approveRequest(c.slug, { id: r.id })) as { sign: { requestId: string; action: string; digest: string }[] };
+    expect(first.sign).toHaveLength(1);
+    for (const x of first.sign) expect(await signAs(c.a, c.orgId, x)).toBeNull();
+    await refused(real.approveRequest(c.slug, { id: r.id, signed: first.sign.map((x) => x.requestId) } as never), /Not done: the decider has not signed this approve/);
+    expect(await db.consentRequest.findUniqueOrThrow({ where: { id: r.id } })).toMatchObject({ status: 'pending', deciderId: null });
+    expect((await vendor()).status).toBe('considering');
+    // The real second key still approves.
+    await as(c.a);
+    await approve('book_vendor');
+    expect(await vendor()).toMatchObject({ status: 'booked', bookedRequestId: r.id });
   });
 });
 

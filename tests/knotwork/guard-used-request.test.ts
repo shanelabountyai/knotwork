@@ -9,6 +9,7 @@ import { previewDateMove } from '@/lib/knotwork/schedule/store';
 import { resetAuthTables } from '../helpers/auth';
 import { addMember, makeOrg } from '../helpers/org';
 import { as, db, goToDay, makeWedding, ok, ownerSql, type Couple } from './db';
+import { proposed, signRow } from './signing-logins';
 
 // D-170 (review of PR #6, should-fix 2). The wedding's designated guards used to refuse a change only when it named
 // the PREVIOUS request. An executed request stays 'approved', so a direct UPDATE could name an older one again: the
@@ -158,7 +159,8 @@ describe('the list of used requests is the database\'s own', () => {
     const org = await makeOrg('reborn');
     const a = (await addMember(org.id, 'owner', 'a@example.test')).id;
     const b = (await addMember(org.id, 'owner', 'b@example.test')).id;
-    const r = await db.consentRequest.create({ data: { orgId: org.id, kind: 'change_date', payload: { from: '2027-01-01', to: '2027-02-01' }, summary: 'raw', proposerId: a, expiresAt: new Date(now().getTime() + 86_400_000) } });
+    const r = await db.consentRequest.create({ data: await proposed({ orgId: org.id, kind: 'change_date', payload: { from: '2027-01-01', to: '2027-02-01' }, summary: 'raw', proposerId: a, expiresAt: new Date(now().getTime() + 86_400_000) }) });
+    await signRow(b, 'approve', r.id);
     await sql(`UPDATE "ConsentRequest" SET status = 'approved', "deciderId" = '${b}', "decidedAt" = now(), "executedAt" = now() WHERE id = '${r.id}'`);
     await expect(sql(`INSERT INTO "Wedding" (id, "orgId", title, date, "dateRequestId", "updatedAt") VALUES (gen_random_uuid(), '${org.id}', 'x', '2027-02-01', '${r.id}', now())`)).rejects.toThrow(USED);
     const w = await db.wedding.create({ data: { orgId: org.id, title: 'x', date: new Date('2027-02-01T00:00:00Z'), usedRequestIds: [] } });

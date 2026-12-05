@@ -109,3 +109,8 @@ export async function signNew(r: { orgId: string; kind: string; proposerId: stri
   if (refusal) throw new Error(`test signature refused: ${refusal}`);
   return id;
 }
+
+/** A request's create data, signed by its proposer first: `db.consentRequest.create({ data: await proposed({...}) })`. */
+export async function proposed<T extends { orgId: string; kind: string; proposerId: string; payload: unknown; summary: string }>(d: T): Promise<T & { id: string }> {
+  return { ...d, id: await signNew(d) };
+}

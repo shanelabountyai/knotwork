@@ -4,6 +4,7 @@ import { addCategory } from '@/app/o/[org]/wedding/actions';
 import { now } from '@/core/clock';
 import { addDays, dayOfDb, todayIn } from '@/lib/knotwork/days';
 import { as, db, makeWedding, ok, ownerSql, type Couple } from './db';
+import { proposed, signRow } from './signing-logins';
 
 // D-209: a temporary table must not answer a guard's question. No Knotwork guard function set `search_path`, and each
 // names its tables unqualified ("ConsentRequest", "Membership", "Wedding", "Org"). Postgres looks in the session's
@@ -53,8 +54,8 @@ async function asAppLogin(steps: (run: Run) => Promise<unknown>) {
   }
 }
 const wedding = () => db.wedding.findUnique({ where: { orgId: c.orgId } });
-const pendingRequest = (kind: string, payload: object) =>
-  db.consentRequest.create({ data: { orgId: c.orgId, kind: kind as never, payload, summary: 'proposed by Juniper alone', proposerId: c.a, expiresAt: new Date(now().getTime() + 86_400_000) } });
+const pendingRequest = async (kind: string, payload: object) =>
+  db.consentRequest.create({ data: await proposed({ orgId: c.orgId, kind: kind as never, payload, summary: 'proposed by Juniper alone', proposerId: c.a, expiresAt: new Date(now().getTime() + 86_400_000) }) });
 
 beforeAll(async () => {
   ROLE = `knotwork_search_path_probe_${(await db.$queryRaw<{ d: string }[]>`SELECT current_database() AS d`)[0]!.d}`.replace(/[^a-z0-9_]/gi, '_').slice(0, 63);
