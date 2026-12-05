@@ -294,8 +294,9 @@ describe('the second review\'s finding: a partner row that is going, or gone, is
   const STALE = /could not serialize access due to concurrent update/;
   /** Waits until the session with this backend pid is blocked on a lock, so the other side's COMMIT really is a race. */
   async function blocked(pid: number) {
+    const watcher = await session(); // as the owner: a login that owns nothing (app_sys, PR #20) is not shown another session's wait
     for (let i = 0; i < 200; i++) {
-      const [r] = await db.$queryRaw<{ w: string | null }[]>`SELECT wait_event_type AS w FROM pg_stat_activity WHERE pid = ${pid}`;
+      const r = (await watcher.query<{ w: string | null }>('SELECT wait_event_type AS w FROM pg_stat_activity WHERE pid = $1', [pid])).rows[0];
       if (r?.w === 'Lock') return;
       await new Promise((res) => setTimeout(res, 25));
     }
