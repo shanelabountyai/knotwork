@@ -1,5 +1,20 @@
 # NEXT
 
+## ▶ NEXT ITEM: per-person database logins, step 5, "guards on" (D-217, D-258)
+State on `main` (2026-12-05): the plan (#10) and steps 2, 3, 4 and 6 (#17 to #20) are merged; the spikes passed on Neon
+(D-256); the throwaway Neon project is deleted. **Step 5 is the next build:** the trigger `ConsentRequest_proven_actor`
+and prepare, sign, commit on every designated action; it closes finding 1 of D-172. Inputs from the spikes (D-258):
+- `connect-src` allows Neon's **shared regional** `https://api.<region>.aws.neon.tech` host (not the project endpoint;
+  `access-control-allow-origin: *`), so the content security policy cannot stop a page script reaching another Neon
+  database there: say so in the step's review.
+- A wrong password is HTTP 400 with Postgres's message and **no SQLSTATE** (D-257): recognise it by that, not `28P01`.
+- No retry for `CONNECTION LIMIT`: concurrent requests queue on one connection (N4.4). Warm signature ~48 ms; cold ~1 s.
+- The shipped CI leg runs as `app_rw`/`app_sys` with no owner URL: a test needing the owner uses `tests/helpers/owner.ts`;
+  a seed that makes logins needs `KNOTWORK_PROVISIONER_URL` (D-263, D-264).
+Still owed, not blocking: N2 second half (the suite on a Neon branch with `app_sys`; commands in #20); the P1 device
+rows before a real couple enrols (D-259); ask saas-foundation for a configurable harness limit (D-262) and the
+after-sign-in hook (DUX-2, D-201). Open PRs #21 to #24 came from another run and were not touched here.
+
 ## ▶ 2026-12-04 (latest): the spikes ran on Neon (Shane, by hand); step 5 can be built
 Shane ran N1 to N4 and P1 on a throwaway Neon project (Postgres 18.7) and pasted the output; results in `SPIKES.md`,
 "Record"; decisions D-256 to D-262. PRs #15 (`5344cad`), #16 (`51506c1`) and #10 (`762adec`) were merged; #17 to #20 follow in order at Shane's instruction.
