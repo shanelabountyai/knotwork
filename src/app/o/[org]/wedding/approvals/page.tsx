@@ -66,7 +66,7 @@ export default async function Approvals({ params, searchParams }: { params: Prom
           <section aria-label="Waiting for you" className="kw-stack">
             <h2>Waiting for you</h2>
             {justDecided && (
-              <article role="status" aria-label={`${justDecided.status === 'approved' ? 'You approved' : 'You declined'}: ${justDecided.summary}`} className="kw-request kw-result" data-k={justDecided.status === 'approved' ? 'ok' : 'off'}>
+              <article role="status" tabIndex={-1} autoFocus aria-label={`${justDecided.status === 'approved' ? 'You approved' : 'You declined'}: ${justDecided.summary}`} className="kw-request kw-result" data-k={justDecided.status === 'approved' ? 'ok' : 'off'}>
                 <h3>{justDecided.status === 'approved' ? 'Approved' : 'Declined'}: {justDecided.summary}</h3>
                 {justDecided.status === 'approved'
                   ? <Keys state="both" />

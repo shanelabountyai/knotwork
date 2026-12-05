@@ -57,6 +57,7 @@ test('a household gives through the link on its invitation, and sees only its ow
   await guest.getByRole('link', { name: 'Gift registry' }).click();
   await expect(guest).toHaveURL(new RegExp(`${link}/gifts$`));
   await expect(guest.getByRole('heading', { name: 'Juniper & Rowan: gifts' })).toBeVisible();
+  await expect(guest.getByText(/^Dana Kim, these are gifts/)).toBeVisible(); // DUX-6: no "Dear" before the name (D-210)
   const canoe = guest.getByRole('region', { name: 'Honeymoon canoe trip' });
   await expect(canoe).toContainText('$250.00 of $600.00 given so far (41%); $350.00 to go.');
   await expect(guest.getByRole('region', { name: 'Record player' })).toContainText('Fully funded: $200.00');
