@@ -7,15 +7,16 @@
 
 /**
  * THE REAL KEY. `null` until Shane makes one:
- *   npx tsx scripts/knotwork/operator/keygen.ts <a file outside the repository>
+ *   the operator's keygen script (keygen.ts, in the operator folder under scripts/knotwork), run with tsx and
+ *   given a file outside the repository,
  * and pastes the line it prints here, in a commit of its own. While this is `null`, enrolment is CLOSED everywhere
  * except local development and CI (below): the enrolment action refuses, and the page says so.
  */
 export const OPERATOR_PUBLIC_KEY: string | null = null;
 
 /**
- * The DEVELOPMENT key. PUBLIC ON PURPOSE: its private half is derived from a sentence in
- * scripts/knotwork/operator/dev-key.ts, so anyone can open what is sealed to it. It is used only where the
+ * The DEVELOPMENT key. PUBLIC ON PURPOSE: its private half is derived from a sentence in the
+ * operator folder's dev-key.ts (under scripts/knotwork), so anyone can open what is sealed to it. It is used only where the
  * localhost-only relay is allowed (the database host is literally localhost or 127.0.0.1 and VERCEL is unset:
  * relay-guard.ts), which is where the only logins are synthetic ones. tests/knotwork/signing-pure.test.ts holds
  * that this constant is that derivation.
