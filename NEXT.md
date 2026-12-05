@@ -9,7 +9,8 @@ Shane ran N1 to N4 and P1 on a throwaway Neon project (Postgres 18.7) and pasted
 - **#18, #19, #20:** nothing changes. #19 keeps `knotwork_provisioner`; #20's `app_sys` holds on Neon.
 - **Step 5 is next, after #17 to #20 merge (D-258)**, with: `connect-src` for the shared `api.<region>.aws.neon.tech`
   host, wrong password = HTTP 400, no retry for the connection limit.
-- **Owed:** N4 `--cold`; N2 second half (#20's commands); the P1 device rows before a real couple enrols (D-259);
+- **N4 cold:** 926 ms for the first query after suspension, then about 44 ms.
+- **Owed:** N2 second half (#20's commands); the P1 device rows before a real couple enrols (D-259);
   delete the throwaway Neon project when done (its password was pasted into a chat). The real project is Postgres 17 (D-260).
 - **Merge order (Shane merges):** #10 (the plan), #17, #18, #19, #20; `decisions.md` and `NEXT.md` conflicts: keep both.
 
