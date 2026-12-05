@@ -1,5 +1,21 @@
 # NEXT
 
+## ▶ 2026-12-04 (latest): second pre-merge review of PR #20, verdict FAIL, 2 must-fix fixed (branch `review-fix/pr-20`, draft PR into `per-person-db/step-6-owner-url-out`, not merged)
+Unattended scheduled run (Shane's stored task; no questions asked). Four fresh review agents, one per PR, each given only the diff, the PR text, the plan (PR #10) and Shane's standing decisions. Nothing was pushed to a reviewed branch, nothing merged, no Neon, Vercel or hosting call. Knotwork is not deployed and holds synthetic data only. Decisions D-270 to D-272.
+
+- **Must-fix 1 (D-270), fixed here:** a scan in `runtime-roles.test.ts` matched comments, so with step 4 (#19) also
+  on `main` it failed on every CI leg (#19's `operator-key.ts` names an operator script in a comment). It now reads
+  stripped code. **Must-fix 2 (D-266), fixed on `review-fix/pr-18`:** #18's test needed the owner on the `shipped` leg.
+  Each PR was green alone; the failures appear only after the merges.
+- **Also fixed (D-271, D-272):** the "fit to run as" check now refuses a login whose default switches triggers off,
+  or that holds a schema or function `PUBLIC` may not use (three tests, each failing against the old check); the
+  INV-19 step on the `shipped` leg fails unless exactly one test ran and passed.
+- **Open, yours (D-272, D-269):** whether leaving one template test out of the `shipped` leg is acceptable (this
+  run's reading: yes, the other two legs are unchanged); the `KNOTWORK_PROVISIONER_URL` line once #19 is merged.
+- **Gate:** in the fix PR's body, per command. `ci (shipped)` cannot run here; CI on the fix PR is the gate for it.
+- **You:** (1) merge the fix PR into #20, then #20 last. (2) Add `ci (shipped)` to required checks if you use them.
+  **Merge order (yours; every one touches the database change):** #17 → #18 → #19 → #20, each after its own `review-fix/pr-<n>` PR is merged into it. Git conflicts across the four are in `NEXT.md` and `docs/knotwork/decisions.md` only (checked by merging all four onto `main` at `5344cad` in a scratch tree): keep both sides.
+
 ## ▶ 2026-12-03 (latest): per-person database logins, step 6: the owner URL out of the running app (branch `per-person-db/step-6-owner-url-out`, draft PR, not merged, not deployed)
 Unattended run on Shane's instruction (chat, 2026-12-03 9:30 AM CT; re-queued about 10:10 PM CT). No questions asked.
 Cut from `main` at `6751ab6`. PRs #10, #15 and #16 were not touched. Decisions D-245 to D-250. Plan: PR #10, section 6 and section 7 step 6. Independent of steps 3 and 4. **No migration, no app
