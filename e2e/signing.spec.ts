@@ -17,6 +17,7 @@ const sha = (t: string) => createHash('sha256').update(t).digest('hex');
 const roleOf = (userId: string) => `kwp_${userId.replaceAll('-', '')}`;
 
 let orgId: string;
+let pat: Page | undefined;
 const people: Record<'pat' | 'sam' | 'hal', { id: string; email: string }> = {
   pat: { id: randomUUID(), email: 'pat@signing.e2e.test' },
   sam: { id: randomUUID(), email: 'sam@signing.e2e.test' },
@@ -135,7 +136,7 @@ test('a partner enrols with a passkey, the operator approves by fingerprint, the
   // Nothing was written that a guard reads: no request, no signature.
   expect((await db.query('SELECT count(*)::int AS n FROM "ConsentRequest" WHERE "orgId" = $1', [orgId])).rows[0].n).toBe(0);
   expect((await db.query('SELECT count(*)::int AS n FROM knotwork_private.consent_signature WHERE org_id = $1', [orgId])).rows[0].n).toBe(0);
-  await page.context().close();
+  pat = page; // kept open: its security key is the only copy of Pat's passkey, and the step 5 test signs with it
 });
 
 test('an authenticator with no PRF is refused at enrolment: nothing is saved, and the message says what does work (answer 2)', async ({ browser }) => {
@@ -152,6 +153,43 @@ test('an authenticator with no PRF is refused at enrolment: nothing is saved, an
   expect(await credentials(people.sam.id)).toEqual([]);
   expect((await db.query('SELECT count(*)::int AS n FROM "PartnerEnrolment" WHERE "userId" = $1', [people.sam.id])).rows[0].n).toBe(0);
   await expect(page.getByRole('status', { name: 'Enrolment' })).toHaveText('Not enrolled. This account cannot sign yet.');
+  await page.context().close();
+});
+
+test('step 5: a designated action is signed with the partner\'s passkey; a partner with no signing device is told so and nothing is done', async ({ browser }) => {
+  test.skip(!pat, 'needs the first test\'s enrolled device');
+  const page = pat!;
+  const count = async (sql: string) => (await db.query(sql, [orgId])).rows[0].n as number;
+  const requests = () => count('SELECT count(*)::int AS n FROM "ConsentRequest" WHERE "orgId" = $1');
+  const signatures = () => count('SELECT count(*)::int AS n FROM knotwork_private.consent_signature WHERE org_id = $1');
+  const { from, to } = (await db.query(`SELECT date::text AS from, (date + 30)::text AS to FROM "Wedding" WHERE "orgId" = $1`, [orgId])).rows[0];
+
+  await page.goto(`${ORG}/wedding/date`);
+  await page.getByLabel('New date').fill(to);
+  await page.getByRole('button', { name: 'Preview' }).click();
+  await page.getByRole('button', { name: 'Propose this move' }).click();
+  // The first submit is the prepare: it writes nothing and asks for the passkey.
+  await expect(page.getByRole('status').filter({ hasText: 'Nothing is done yet' })).toBeVisible();
+  expect(await requests()).toBe(0);
+  // The press: passkey → PRF → unwrap → knotwork_sign as Pat's own login (the relay) → the same form again, signed.
+  await page.getByRole('button', { name: 'Confirm with your passkey' }).click();
+  await expect(page).toHaveURL(new RegExp(`${ORG}/wedding/approvals$`));
+  await expect(page.getByRole('region', { name: 'Waiting for your partner' })).toContainText('Move the wedding');
+  expect(await requests()).toBe(1);
+  const signed = await db.query('SELECT action, user_id, role_name, used_at FROM knotwork_private.consent_signature WHERE org_id = $1', [orgId]);
+  expect(signed.rows).toEqual([{ action: 'propose', user_id: people.pat.id, role_name: roleOf(people.pat.id), used_at: expect.any(Date) }]);
+
+  // Sam has no signing device (the PRF-less one was refused): Approve says so, links to set one up, and does nothing.
+  const sam = await signedIn(browser, people.sam.id);
+  await sam.page.goto(`${ORG}/wedding/approvals`);
+  await sam.page.getByRole('article', { name: /^Request: Move the wedding/ }).getByRole('button', { name: 'Approve' }).click();
+  const none = sam.page.getByRole('alert').filter({ hasText: 'this account has none' });
+  await expect(none.getByRole('link', { name: 'Set one up on the Signing page' })).toHaveAttribute('href', `${ORG}/wedding/signing`);
+  await expect(none).toContainText('Nothing was done.');
+  expect(await signatures()).toBe(1);
+  expect((await db.query(`SELECT status FROM "ConsentRequest" WHERE "orgId" = $1`, [orgId])).rows[0].status).toBe('pending');
+  expect((await db.query(`SELECT date::text AS d FROM "Wedding" WHERE "orgId" = $1`, [orgId])).rows[0].d).toBe(from);
+  await sam.context.close();
   await page.context().close();
 });
 

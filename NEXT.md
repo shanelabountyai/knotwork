@@ -1,6 +1,6 @@
 # NEXT
 
-## ▶ NEXT ITEM: step 5 "guards on", CONTINUE on branch `per-person-db/step-5-guards-on` (started 2026-12-05)
+## ▶ Step 5 "guards on": built, draft PR open on `per-person-db/step-5-guards-on` (2026-12-05); Shane merges
 **Done on the branch (committed, pushed, not a PR yet):** migration `20261205000000_knotwork_proven_actor` (trigger
 `ConsentRequest_proven_actor`, SECURITY DEFINER, pinned; steps aside for the four CHECKs, D-266); `consent/signature.ts`
 (`NeedsSignature`, `signable`, `signedField`, `digestOf`); `propose`/`decide` prepare before writing; all twelve
@@ -26,9 +26,20 @@ seed-couple, partner-logins demo (2), guard-search-path definer list.
    Neon directly (`@neondatabase/serverless`, D-258: shared regional `api.<region>.aws.neon.tech` host; wrong password
    = HTTP 400 no SQLSTATE; no retry on connection limit) → resubmit with `signed[]`. Demo users: public password, no
    passkey (plan section 4). `connect-src` in `next.config.ts` (say in the PR that the shared host can't be narrowed).
-5. e2e: the 14 specs that propose/approve go through that wrapper; Playwright virtual authenticator with `hasPrf`.
-6. Docs: CLAUDE.md rule 2 (signature required), `PRODUCTIONIZE.md`, D-rows for the UI; then the gate; draft PR (has a
-   migration: Shane merges; the nightly loop must not).
+5. ~~e2e~~ **done** (2026-12-05, D-272): one passkey test in `e2e/signing.spec.ts` (Pat proposes a date move:
+   prepare writes nothing, "Confirm with your passkey" signs via the relay, Pat's `propose` signature is used; Sam,
+   no device, gets "this account has none" and nothing changes). The demo-partner specs already go through
+   `SignedForm`: contingency-namechange, design, lifeadmin, productionize, secrecy, photos, guests, gifts, demo 35/35;
+   signing 5/5.
+6. ~~Docs and gate~~ **done** (2026-12-05): CLAUDE.md rule 2, `PRODUCTIONIZE.md`, D-272. Two regressions from item 4
+   found by the full unit run and fixed: `tests/knotwork/render.ts` now uses `prerender` (an async `SignedForm` inside
+   a page broke `renderToStaticMarkup`: secrecy-db, lifeadmin-db and others), and `signing/sign.ts` is on the pure list.
+   Gate: lint, typecheck, drift (clean against v1.7.0, tag fetched from GitHub), check-modules, pytest 132; unit 1775
+   passed, 6 failed = the five pg_hba ones above + pure-helpers (fixed after, 88/88); e2e: the 10 specs above, not the
+   full sweep (CI).
+
+**Next:** Shane reviews and merges the step 5 PR (it has a migration: never the nightly loop). Then the owed items in
+the section below (N2 second half on a Neon branch; P1 device rows; the two saas-foundation asks).
 
 ## ▶ NEXT ITEM: per-person database logins, step 5, "guards on" (D-217, D-258)
 State on `main` (2026-12-05): the plan (#10) and steps 2, 3, 4 and 6 (#17 to #20) are merged; the spikes passed on Neon

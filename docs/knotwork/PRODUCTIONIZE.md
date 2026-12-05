@@ -176,9 +176,12 @@ Nothing changes: `npm run db:setup` (the template's) still writes the owner as `
 
 ## A database login per partner (the operator's runbook; plan PR #10, step 4)
 
-**Not required yet, and not verified on Neon.** Nothing asks for a signature until the guards are switched on (plan
-step 5, after the spikes in `docs/knotwork/SPIKES.md`). Until then this section is how to enrol so it is ready; no real
-couple uses Knotwork before step 5 has landed. Knotwork is not deployed.
+**Required once step 5 ("guards on", D-265 to D-272) is merged; not verified on Neon.** From then, every designated
+action (CLAUDE.md rule 2) needs a signature from the acting partner's own database login: the database refuses an
+unsigned proposal or answer (trigger `ConsentRequest_proven_actor`). A partner with no enrolled signing device can see
+requests but cannot propose, approve, decline or withdraw one; the form says so and links to Signing. The demo couples
+sign with their public demo logins. Knotwork is not deployed; the browser-to-Neon signing route has been run only in
+the spikes (D-256), not through the app.
 
 What exists: each partner can make a signing passkey on the **Signing** page (linked from Approvals). Their browser
 makes a random database password, keeps it wrapped under the passkey, and seals a copy to the operator's public key.
@@ -248,6 +251,6 @@ Postgres login. The app never holds a partner's password, the provisioner's, or 
 
 ### What stays open (see the plan's "What is closed, and what is not")
 
-Until step 5: everything D-190 recorded. After it: the operator and the host can become any partner; a server that
+Before step 5: everything D-190 recorded. With it: the operator and the host can become any partner; a server that
 is fully controlled, or a script injected into the Signing or Approvals page, can misuse a partner's passkey while
 that partner is using it; the demo couples are public by design.
