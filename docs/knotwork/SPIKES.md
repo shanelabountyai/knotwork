@@ -4,8 +4,12 @@ Plan: `docs/knotwork/PER-PERSON-DB-ROLES-PLAN.md` (PR #10), section 7, step 2. *
 (his answer 6, D-216): they need a Neon project, and no unattended run may create or call one. Knotwork is not
 deployed and holds synthetic data only; a spike never touches a real role or a real table.
 
-**Nothing below has been run on Neon.** Where a script could also run against a local Postgres, it was, and that
-result is in "Local results". A local pass says the SQL is right on stock Postgres 17. It says nothing about Neon.
+**Run on Neon by Shane, by hand, on 2026-12-04** (a throwaway project, Postgres 18.7; D-256): N1, N2, N3 in two
+browsers, N4 warm, and P1 on one Mac. What he saw is in "Record" below. **Still owed:** N4 cold, N2's second half
+(#20's role script on a Neon branch) and three P1 rows (D-259). No unattended run has called Neon. Where a script
+could also run against a local Postgres, it was, and that result is in "Local results": a local pass says the SQL is
+right on stock Postgres 17 and nothing about Neon. (Until the pre-merge review, D-263, this paragraph still said
+"Nothing below has been run on Neon", which the record below had made untrue.)
 
 ## Before you start (once, about ten minutes)
 
@@ -34,7 +38,10 @@ database host name. **This repository is public: do not paste a host name, a net
 How a check is judged: "refused" means the database itself said no (an error with an SQLSTATE: permission denied, a
 wrong password, a guard's check). A request that never arrived (blocked, timed out, a network error) is reported as
 `error` and fails the check, whichever answer was expected. A spike refuses to run on a database that holds an app
-schema, and says so if the URL is a pooled (`-pooler`) one.
+schema **unless that database is on `localhost` or `127.0.0.1`** (a local development database is accepted: every
+statement touches `kwspike…` objects only), and says so if the URL is a pooled (`-pooler`) one. One refusal on Neon
+has no SQLSTATE and is scored `error`: N3.15, a wrong password over HTTP (D-257); a run on Neon therefore ends
+with exit code 1 until that check is changed.
 
 **Any `FAIL` or `error` that has no row in a spike's table below is not decided: send the line back before building
 on that spike.** The times in the headings are guesses, not measurements.
@@ -170,7 +177,7 @@ Checklist, one row per device and browser in the record below:
 | No PRF value on a device (`FAIL  P1.b NO PRF value`) | That device is refused (your answer 2: no recovery code, no server-held password) | Nothing changes in the build. If it is a device one of you relies on, that is for you to weigh before a real couple enrols |
 | A different value on the second press with the same passkey | That authenticator cannot hold a wrapped password at all | Send the line back with the device and browser; the enrolment page's test (wrap, then unwrap) refuses it |
 
-## Record (fill in by hand)
+## Record (filled in by hand; Neon rows are Shane's runs of 2026-12-04, D-256)
 
 | Spike | Date | Where (Neon region, browser, device) | Result | Notes |
 |---|---|---|---|---|
@@ -179,7 +186,7 @@ Checklist, one row per device and browser in the record below:
 | N2 second half | | | not run | Needs #20's role setup script on a Neon branch; its commands are in #20 |
 | N3 (first browser) | 2026-12-04 | Chrome 157, macOS | **PASS** on N3.1, N3.2, N3.4, N3.16; N3.15 FAIL (D-257) | `session_user=kwspike_browser`, `current_user=neondb_owner`; N3.5 to N3.11 refused (`42501`). Request went to the shared regional `api.<region>.aws.neon.tech` host, not the project's endpoint; `access-control-allow-origin: *`; preflight: required by the custom header, not seen separately in the filtered list. Round trips 45 to 49 ms. N3.15: Neon answered the wrong password with HTTP 400, "password authentication failed", no SQLSTATE: a real refusal the script scores as `error` (D-257) |
 | N3 (second browser) | 2026-12-04 | Safari 26.5, macOS | **PASS**, the same as Chrome; N3.15 the same | Round trips 46 to 48 ms. Terminal over 4 runs: 48 of 52, the 4 failures all N3.15 |
-| N4 warm | 2026-12-04 | from Node | measured | N4.1 268 ms; N4.2 median 48 ms (46 to 132, n=20); N4.3 1 idle connection after a query; **N4.4 six `pg_sleep(3)` at once under `CONNECTION LIMIT 2`: 6 worked, 0 refused, 18.4 s, at most 1 connection: queued one at a time on one connection** (step 5 needs no retry for the limit); N4.5 the idle connection closed after about 304 s |
+| N4 warm | 2026-12-04 | from Node | measured | N4.1 268 ms; N4.2 median 48 ms (46 to 132, n=20); N4.3 1 idle connection after a query; **N4.4 six `pg_sleep(3)` at once under `CONNECTION LIMIT 2`: 6 worked, 0 refused, 18.4 s, at most 1 connection: queued one at a time on one connection** (so the limit of 2 was never reached over HTTP **by one client**; two devices at once, or a direct connection holding a slot, were not observed: D-264); N4.5 the idle connection closed after about 304 s |
 | N4 cold (timed from Node as the owner, not from a browser) | | | owed | Run `--cold` once the console shows the compute suspended |
 | P1 (device 1) | 2026-12-04 | Mac, Chrome 157, platform passkey (iCloud Keychain) | **PASS** | PRF value at creation; the same fingerprint at creation and on use; the wrapped secret unwrapped |
 | P1 (device 2) | 2026-12-04 | the same Mac, Safari 26.5, platform passkey | **PASS** | PRF value at creation; the same fingerprint on use; unwrapped. (A second person's device: owed, D-259) |
