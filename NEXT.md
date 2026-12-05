@@ -110,6 +110,41 @@ Cut from `main` at `6751ab6`. PRs #10, #15 and #16 were not touched. Decisions D
 - **You:** (1) run the spikes first (`docs/knotwork/SPIKES.md`, on the step-2 PR). (2) Review and merge this PR
   yourself (it adds a migration, so the merge loop will not). (3) Decide whether the generic error on the members
   page is acceptable until the template has a before-grant hook.
+## ▶ 2026-12-03 (latest): per-person database logins, step 4: schema and enrolment, not yet required (branch `per-person-db/step-4-schema-enrolment`, draft PR, not merged, not deployed)
+Unattended run on Shane's instruction (chat, 2026-12-03 9:30 AM CT; re-queued about 10:10 PM CT). No questions asked.
+Cut from `main` at `6751ab6`. PRs #10, #15 and #16 were not touched. Decisions D-225 to D-242. Plan: PR #10, section 3 and section 7 step 4. **Nothing is refused that was allowed before: no trigger
+was added and the consent module is untouched. Finding 1 of D-172 is still open exactly as D-190 left it.**
+
+- **Migration `20261203000010_knotwork_partner_logins`** (new file; nothing replaced, dropped or altered): the Prisma
+  tables `PartnerCredential` and `PartnerEnrolment` (ciphertext only; per person, named in `GLOBAL_MODELS`, D-235);
+  the schema `knotwork_private` (`partner_role`, `consent_signature`; no grants to the app's logins); the group
+  `knotwork_partner` (created only if absent); `knotwork_sign(action, org_id, request_id, digest)` (definer, reads
+  `session_user`, D-233); `knotwork_request_digest` (D-234).
+- **The Signing page** (`/o/<slug>/wedding/signing`, partners only, linked from Approvals): create a signing passkey,
+  add a device, remove one, and "Check that this device can sign". One passkey prompt per button press. No PRF value:
+  refused, nothing saved (answer 2). The server receives ciphertext only.
+- **The operator's scripts** (`scripts/knotwork/operator/`): `keygen.ts`, `roles.ts`, `enrol.ts` (the fingerprint
+  covers the person, the workspace and the password; warns from 400 roles, refuses at 490), `reset.ts` (names the
+  login first, then needs `--confirm`), `sweep.ts`. Runbook: `PRODUCTIONIZE.md`.
+- **Independent review (D-242):** 2 must-fix, both fixed with tests. Both were the operator's scripts trusting rows
+  the app's login can write: a public demo password could reach a real person's login in a real workspace, and an
+  address or email swap could get a login enrolled for another workspace. The database side held.
+- **The localhost-only relay** (answer 3): exists only when the database host is literally `localhost` or `127.0.0.1`
+  and `VERCEL` and `VERCEL_ENV` are unset; a 404 everywhere else, with the request body never read.
+- **Demo logins** (Q7): four, with public passwords, made by `seed:couple`, each good for its own demo workspace only.
+- **Enrolment is closed off localhost until you publish an operator key** (D-236): `OPERATOR_PUBLIC_KEY` is `null`.
+- **Not built (D-232, D-217):** the browser's connection to Neon, the trigger, prepare-sign-commit on the designated
+  actions. All wait for spike N3.
+- **Tests:** `signing-pure` (37), `partner-logins-db` (34), `signing-db` (11), `structure` (+5), `e2e/signing.spec.ts`
+  (4, Chromium with a virtual authenticator). Existing tests changed only where a list exists to make an addition a
+  decision (D-240). Nothing deleted, skipped or weakened.
+- **Not verified:** anything on Neon; PRF on any real authenticator, browser or password manager (Safari and iOS
+  above all); that `prisma migrate diff` ignores the schema `knotwork_private` and tolerates a role-creating migration
+  (CI's "Migrations match the schema" step is the proof; see the PR for its result); how Neon counts roles.
+- **Gate and CI:** in the PR body, per check.
+- **You:** (1) run the spikes (`docs/knotwork/SPIKES.md`, on the step-2 PR). (2) Review and merge this PR yourself (it
+  adds a migration). (3) When you want enrolment open: `keygen.ts`, commit the public key (`PRODUCTIONIZE.md`).
+  (4) If N3 passes, step 5 is the next build; if it fails, bring the design back.
 
 ## ▶ 2026-12-01 (latest): Shane's answers to PRD DUX-1 to DUX-8, built on branch `design/dux` (draft PR, not merged, not deployed)
 Shane answered the eight design-review questions in chat, one at a time (all eight: the recommended option), and said
