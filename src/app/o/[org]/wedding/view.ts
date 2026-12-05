@@ -8,8 +8,9 @@ import { loadWedding, loadWho, syncPairing, todayOf, weddingDay, type WeddingRow
 import type { Day } from '@/lib/knotwork/days';
 
 /** `nav`: the two counts the wedding tabs show on every page (PRD DUX-4, D-203): requests waiting for this partner's key, and
- * open vendor re-confirmations for a viewer who may see vendors. A helper gets 0 for what their grants do not reach. */
-export type View = { who: Who; wedding: WeddingRow; today: Day; date: Day; people: Map<string, string>; partners: string[]; nav: { approvals: number; flags: number } };
+ * open vendor re-confirmations for a viewer who may see vendors. A helper gets 0 for what their grants do not reach.
+ * `past`: the wedding day has passed, so the tabs offer no date move (DUX-1, D-200; D-210). */
+export type View = { who: Who; wedding: WeddingRow; today: Day; date: Day; people: Map<string, string>; partners: string[]; nav: { approvals: number; flags: number; past: boolean } };
 
 /**
  * Runs `fn` inside the org's scope with the page's basics. A page the viewer may not see is notFound, like a page
@@ -23,14 +24,17 @@ export async function view<T>(ctx: OrgCtx, cap: Capability, fn: (tx: Tx, v: View
     if (!found) return null;
     const { wedding } = await syncPairing(tx, ctx, found); // D-33: two partners seen once ends solo mode for good
     const members = await tx.membership.findMany({ where: inOrg(ctx), select: { userId: true, role: true, user: { select: { email: true, name: true } } }, orderBy: { createdAt: 'asc' } });
+    const today = todayOf(wedding);
+    const date = weddingDay(wedding);
     const v: View = {
-      who, wedding, today: todayOf(wedding), date: weddingDay(wedding),
+      who, wedding, today, date,
       people: new Map(members.map((m) => [m.userId, m.user.name || m.user.email])),
       partners: members.filter((m) => m.role === 'owner').map((m) => m.userId),
       // One at a time: these share the transaction's single connection.
       nav: {
         approvals: isPartner(ctx.role) ? await waitingFor(tx, ctx) : 0,
         flags: allows(who, 'vendors.view') ? await tx.vendorFlag.count({ where: { ...inOrg(ctx), ackAt: null } }) : 0,
+        past: today > date, // the same test as the schedule page's (ISO days compare as strings)
       },
     };
     return { ...(await fn(tx, v)), v };

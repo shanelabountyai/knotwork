@@ -48,7 +48,8 @@ test('a guest declines through their own link; the cost delta is named and seats
   const guest = await (await browser.newContext()).newPage(); // no account, no cookies: the link is all they have
   await guest.goto(links.ashbys);
   await expect(guest.getByRole('heading', { name: 'Juniper & Rowan' })).toBeVisible();
-  await expect(guest.getByText('The Ashbys, please reply by')).toBeVisible();
+  await expect(guest.getByText(/^The Ashbys, please reply by/)).toBeVisible(); // anchored: "Dear The Ashbys" fails it (D-210)
+  await expect(guest.getByText(/Dear The Ashbys/)).toHaveCount(0);
   for (const name of ['Hal Ashby', 'Io Ashby']) await guest.getByRole('group', { name }).getByLabel('Cannot attend').check();
   await guest.getByRole('button', { name: 'Send reply' }).click();
   await expect(guest.getByRole('status')).toContainText('Thank you. Your reply is saved');
