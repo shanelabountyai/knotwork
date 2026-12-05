@@ -164,7 +164,10 @@ test('the page and the relay are not there for a helper', async ({ browser }) =>
 });
 
 test('the demo couple sign with public demo logins, no passkey, and cannot enrol (Q7)', async ({ browser }) => {
-  execSync('npm run seed:couple:test');
+  // The seed makes the demo logins only with the provisioner's or the owner's URL; where the app's logins are not the
+  // owner (CI's shipped leg, DIRECT_URL empty) this test hands it the owner's, as the operator would (D-264).
+  const operator = process.env.TEST_OWNER_URL && !process.env.KNOTWORK_PROVISIONER_URL ? { KNOTWORK_PROVISIONER_URL: process.env.TEST_OWNER_URL } : {};
+  execSync('npm run seed:couple:test', { env: { ...process.env, ...operator } });
   const page = await (await browser.newContext()).newPage();
   await page.goto('/demo');
   await page.getByRole('button', { name: 'juniper@knotwork.demo.test' }).click();
