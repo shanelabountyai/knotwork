@@ -88,6 +88,28 @@ branches, `design/dux` and `main` were not touched. Decisions: part A D-210 to D
   3. Click through `docs/DEMO.md`.
   4. Read `docs/BRIEF.md`.
   5. Edit the two LinkedIn drafts. Fill or cut the bracketed lines.
+## ▶ 2026-12-03 (latest): per-person database logins, step 3: the owner set is frozen at two (branch `per-person-db/step-3-owner-freeze`, draft PR, not merged, not deployed)
+Unattended run on Shane's instruction (chat, 2026-12-03 9:30 AM CT; re-queued about 10:10 PM CT). No questions asked.
+Cut from `main` at `6751ab6`. PRs #10, #15 and #16 were not touched. Decisions D-220 to D-224. Plan: PR #10, section 3 "The owner set" and section 7 step 3. It depends on nothing else in the plan.
+
+- **One new migration, `20261203000000_knotwork_owner_freeze`** (no applied migration edited, no old function
+  replaced; two new triggers; no app code, no schema line). Once a wedding is paired nobody else becomes a partner:
+  not by a new membership, not by promotion, not by re-pointing an owner row; a wedding has at most two owners; a
+  wedding cannot be created over more than two. Removing or demoting a partner still works, and is final.
+- **What it changes for a person:** in a paired wedding, promoting someone to owner on the template's members page,
+  or accepting an owner invite, now ends in the app's generic error page (D-221: the template has no hook that runs
+  before the write). Replacing a partner is an operator act, with no script yet (D-220).
+- **Not closed by this step:** swapping the one partner of a never-paired wedding by raw SQL (D-222; the plan closes
+  it in step 5). Finding 1 of D-172 is still open as D-190 left it.
+- **Independent review (D-224):** 2 must-fix, both fixed with tests: a `REPEATABLE READ` transaction with an old
+  snapshot got a third owner in (both functions now write the `Org` row, so a stale snapshot fails); and under RLS
+  a partner's row could be moved out of a paired workspace (new rule: an owner row's `orgId` never changes).
+- **Tests:** `tests/knotwork/owner-freeze.test.ts` (21). With a trigger off, the attacks its off-test covers go
+  through. No existing test changed. Nothing deleted, skipped or weakened.
+- **Gate and CI:** in the PR body, per check.
+- **You:** (1) run the spikes first (`docs/knotwork/SPIKES.md`, on the step-2 PR). (2) Review and merge this PR
+  yourself (it adds a migration, so the merge loop will not). (3) Decide whether the generic error on the members
+  page is acceptable until the template has a before-grant hook.
 
 ## ▶ 2026-12-01 (latest): Shane's answers to PRD DUX-1 to DUX-8, built on branch `design/dux` (draft PR, not merged, not deployed)
 Shane answered the eight design-review questions in chat, one at a time (all eight: the recommended option), and said
