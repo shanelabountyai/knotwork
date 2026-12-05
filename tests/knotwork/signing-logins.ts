@@ -6,7 +6,7 @@ import { requireOrg } from '@/core/authz/guards';
 import { partnerRoleName } from '@/lib/knotwork/signing/roles';
 import { owner, urlAs } from './signing';
 
-const PASSWORD = 'knotwork-test-partner-password-0123456789abcdef';
+export const TEST_PARTNER_PASSWORD = 'knotwork-test-partner-password-0123456789abcdef';
 const made = new Set<string>();
 const clients = new Map<string, pg.Client>();
 
@@ -17,7 +17,7 @@ export async function ensureLogin(userId: string, orgId: string): Promise<string
   const o = await owner();
   try {
     if (!(await o.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [role])).rowCount) {
-      await o.query(`CREATE ROLE "${role}" LOGIN NOSUPERUSER NOCREATEROLE NOBYPASSRLS PASSWORD '${PASSWORD}' IN ROLE knotwork_partner`);
+      await o.query(`CREATE ROLE "${role}" LOGIN NOSUPERUSER NOCREATEROLE NOBYPASSRLS PASSWORD '${TEST_PARTNER_PASSWORD}' IN ROLE knotwork_partner`);
     }
     await o.query(`INSERT INTO knotwork_private.partner_role (role_name, user_id, org_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, [role, userId, orgId]);
   } finally {
@@ -32,7 +32,7 @@ export async function signAs(userId: string, orgId: string, s: { requestId: stri
   const role = await ensureLogin(userId, orgId);
   let c = clients.get(role);
   if (!c) {
-    c = new pg.Client({ connectionString: urlAs(role, PASSWORD) });
+    c = new pg.Client({ connectionString: urlAs(role, TEST_PARTNER_PASSWORD) });
     c.on('error', () => {});
     await c.connect();
     clients.set(role, c);
@@ -111,6 +111,6 @@ export async function signNew(r: { orgId: string; kind: string; proposerId: stri
 }
 
 /** A request's create data, signed by its proposer first: `db.consentRequest.create({ data: await proposed({...}) })`. */
-export async function proposed<T extends { orgId: string; kind: string; proposerId: string; payload: unknown; summary: string }>(d: T): Promise<T & { id: string }> {
+export async function proposed<const T extends { orgId: string; kind: string; proposerId: string; payload: unknown; summary: string }>(d: T): Promise<T & { id: string }> {
   return { ...d, id: await signNew(d) };
 }

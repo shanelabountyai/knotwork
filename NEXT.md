@@ -18,7 +18,7 @@ seed-couple, partner-logins demo (2), guard-search-path definer list.
 2. **Five fails are this laptop, not the code:** local Postgres `pg_hba.conf` is `trust`, so wrong passwords log in
    (`partner-logins-db` enrol + reset + demo public password, `runtime-roles`, `signing-db` relay wrong-password). CI uses passwords. Do not
    edit pg_hba (shared by every project); say so in the PR.
-3. New `tests/knotwork/proven-actor.test.ts`: the plan's 16 attacks (section 7, "Tests"), as `app_rw`-shaped and
+3. ~~New `tests/knotwork/proven-actor.test.ts`~~ **done** (2026-12-05): attacks 1, 2, 3a/b, 7a-e, 8, 15a/b (demo user and another workspace's partner), unsigned decline and withdraw, each as app_rw- and app_sys-shaped, each going through with the trigger off; legitimate paths: two keys by SQL, signed decline/withdraw, unsigned expiry, retry after rollback, attack 16, approval after the proposer left, the unsigned first answer writes nothing. 49/49. Attacks 5, 6, 9-14 already live in partner-logins-db, owner-freeze, guard-search-path, runtime-roles (header of the file says where). `proposed()` now keeps `kind` literal (`const T`), which fixed 4 typecheck errors on the branch. Original item: the plan's 16 attacks (section 7, "Tests"), as `app_rw`-shaped and
    `app_sys`-shaped (`appShaped()` in `signing.ts`), each failing with the trigger off (D-197's method), plus the
    legitimate paths (retry inside the window after an execution refusal; approval after the proposer left).
 4. The browser: a client form wrapper for the twelve actions: on `{ sign }`, passkey → PRF → unwrap K (reuse
