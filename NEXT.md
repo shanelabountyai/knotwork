@@ -1,5 +1,46 @@
 # NEXT
 
+## ▶ 2026-12-04 (latest): the spikes ran on Neon (Shane, by hand); step 5 can be built
+Shane ran N1 to N4 and P1 on a throwaway Neon project (Postgres 18.7) and pasted the output; results in `SPIKES.md`,
+"Record"; decisions D-256 to D-262. PRs #15 (`5344cad`), #16 (`51506c1`) and #10 (`762adec`) were merged; #17 to #20 follow in order at Shane's instruction.
+
+- **N1 28/28, N2 14/14, N3 pass (Chrome and Safari), N4 warm measured, P1 pass on this Mac (Chrome, Safari).**
+  N3.15 is a real refusal scored as `error` (HTTP 400, no SQLSTATE): not a stop (D-257).
+- **#18, #19, #20:** nothing changes. #19 keeps `knotwork_provisioner`; #20's `app_sys` holds on Neon.
+- **Step 5 is next, after #17 to #20 merge (D-258)**, with: `connect-src` for the shared `api.<region>.aws.neon.tech`
+  host, wrong password = HTTP 400, no retry for the connection limit.
+- **N4 cold:** 926 ms for the first query after suspension, then about 44 ms.
+- **Owed:** N2 second half (#20's commands); the P1 device rows before a real couple enrols (D-259);
+  delete the throwaway Neon project when done (its password was pasted into a chat). The real project is Postgres 17 (D-260).
+- **Merge order (Shane merges):** #10 (the plan), #17, #18, #19, #20; `decisions.md` and `NEXT.md` conflicts: keep both.
+
+## ▶ 2026-12-03 (latest): per-person database logins, step 2: the spike scripts (branch `per-person-db/step-2-spikes`, draft PR, not merged, not deployed)
+Unattended run on Shane's instruction (chat, 2026-12-03 9:30 AM CT; re-queued about 10:10 PM CT). No questions asked.
+Cut from `main` at `6751ab6`. PRs #10, #15 and #16 were not touched. Decisions D-215 to D-219 and D-255. The plan is PR #10's
+`docs/knotwork/PER-PERSON-DB-ROLES-PLAN.md`; this is its section 7, step 2, as code only. Steps 3, 4 and 6 are
+separate draft PRs from the same run; step 5 ("guards on") is **not built** (D-217: it depends on spike N3).
+
+- **Plan step 1 (enforce leg green): already done, nothing changed.** `main` at `6751ab6` has four successful check
+  runs: `ci (off)`, `ci (enforce)`, `modules-removed`, `oracles` (read from the GitHub API at run time).
+- **Built:** `scripts/knotwork/spikes/` (no app code, no migration, no dependency): `n1-createrole.mjs` (28 checks),
+  `n2-bypassrls.mjs` (14), `n3-browser/` (a page, the shared checks and a 127.0.0.1-only server; `--direct` runs the
+  SQL without a browser), `n4-connections.mjs` (measures; `--cold`, `--direct`), `p1-prf/` (a passkey PRF page and
+  its server). `docs/knotwork/SPIKES.md`: what to run, what pass and fail mean, and what the build does on each
+  outcome (N1: the owner runs the operator scripts; N2: no stated fallback, back to Shane; **N3: stop**).
+- **Independent review (D-255):** 3 must-fix, all fixed: N3's terminal total ignored the page's results; "refused"
+  counted any error, so a blocked request passed; N1.14 could really change the owner's password (now rolled back).
+- **Run here, local Postgres 17.12 only, NOT Neon:** N1 28/28, N2 14/14, N3 `--direct` 12/12, N4 `--direct` (third
+  connection refused at `CONNECTION LIMIT 2`); the P1 page in Chromium with a virtual authenticator (PRF on: same
+  fingerprint three times, unwrap passes; PRF off: refused). Table in `SPIKES.md`, "Local results".
+- **Not verified:** anything on Neon (no account, API or network call was made); the browser-to-Neon route itself;
+  CORS; timings; PRF on any real device, browser or password manager; that `@neondatabase/serverless@1.2.2` behaves
+  in a real browser as its `index.mjs` reads (the page loaded it in headless Chromium and its request to a local
+  host failed, as it must).
+- **Gate and CI:** in the PR body, per check.
+- **You:** (1) create a Neon project and a `spikes` branch and run `SPIKES.md` top to bottom: N1, N2, N3, then N4
+  and P1; fill in its record table. (2) If **N3 fails, stop** and bring the design back (your answer 6). (3) If it
+  passes, say so and step 5 is the next build. This PR has no migration but it is part of the database work, so it
+  waits for you like the others.
 ## ▶ 2026-12-02 (latest): post-merge review of #12 (fix PR #15) and the pre-live portfolio pack (this branch, draft; PR #15 merged 2026-12-04 as `5344cad` by Shane; not deployed)
 An unattended scheduled run (9:31 PM CT) on Shane's request in chat on 2026-12-01: (A) an independent post-merge review of
 PR #12, with fixes, then (B) the portfolio pack. Both branches were cut from `main` at `6751ab6`. PR #10, PR #11 and their
