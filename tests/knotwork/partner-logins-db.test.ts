@@ -534,6 +534,12 @@ describe('the demo couple (owner decision Q7): public logins, for the demo works
     if ((await db.membership.findUnique({ where: { orgId_userId: { orgId: demo.id, userId: nora.id } } }))?.role === 'owner') {
       await expect(ensureDemoLogins(prov, { orgId: demo.id, partners: [{ userId: nora.id, email: COUPLE.rowan.email }] })).rejects.toThrow(/exists and is not marked as a demo login/); // ... but not the mark
     }
+    // The mark, asserted whatever the freeze does (the pre-merge review, D-268): once the owner-set freeze (step 3) is
+    // merged, the promotion above is always refused and the branch above never runs. A workspace with no wedding is
+    // not frozen, so there she IS an owner, with no enrolment or passkey row left: only the mark stands in the way.
+    const unfrozen = await makeOrg('dressed-as-demo');
+    await db.membership.create({ data: { orgId: unfrozen.id, userId: nora.id, role: 'owner' } });
+    await expect(ensureDemoLogins(prov, { orgId: unfrozen.id, partners: [{ userId: nora.id, email: COUPLE.rowan.email }] })).rejects.toThrow(/exists and is not marked as a demo login/);
     expect(await loginRefusal(enrolled.role, DEMO_PARTNER_PASSWORDS[COUPLE.rowan.email]!)).toMatch(/password authentication failed/);
     expect(await loginRefusal(enrolled.role, enrolled.password)).toBeNull();
     expect((await own.query('SELECT org_id, demo FROM knotwork_private.partner_role WHERE role_name = $1', [enrolled.role])).rows).toEqual([{ org_id: real.id, demo: false }]);

@@ -1,5 +1,21 @@
 # NEXT
 
+## ▶ 2026-12-04 (latest): second pre-merge review of PR #19, verdict PASS (branch `review-fix/pr-19`, draft PR into `per-person-db/step-4-schema-enrolment`, not merged)
+Unattended scheduled run (Shane's stored task; no questions asked). Four fresh review agents, one per PR, each given only the diff, the PR text, the plan (PR #10) and Shane's standing decisions. Nothing was pushed to a reviewed branch, nothing merged, no Neon, Vercel or hosting call. Knotwork is not deployed and holds synthetic data only. Decisions D-268, D-269.
+
+- **Verdict: PASS, 0 must-fix.** With every migration applied to a scratch Postgres 16, the reviewer could not get
+  past `knotwork_sign`, the private schema, the grants or the relay guard as an app-shaped, partner-shaped or
+  provisioner login, and found no third trust bug in the operator scripts.
+- **Fixed here (D-268):** one assertion in `partner-logins-db.test.ts` (a public demo password never reaches a login
+  not marked demo) would stop running once #18's freeze is merged; an unconditional one is added. Nothing removed.
+- **Open, yours (D-269):** with #19 and #20 both merged, #20's `shipped` leg needs
+  `KNOTWORK_PROVISIONER_URL` (one line; D-248 (v)); the Signing page calls a deployment local from the database URL
+  alone; tests leave `knotwork_provisioner` with a public password on a shared laptop server; the digest is
+  sensitive to jsonb number scale (an input to step 5).
+- **Gate:** in the fix PR's body, per command.
+- **You:** (1) merge the fix PR into #19, then #19 (a migration: yours). (2) When #20 follows, add the one line.
+  **Merge order (yours; every one touches the database change):** #17 → #18 → #19 → #20, each after its own `review-fix/pr-<n>` PR is merged into it. Git conflicts across the four are in `NEXT.md` and `docs/knotwork/decisions.md` only (checked by merging all four onto `main` at `5344cad` in a scratch tree): keep both sides.
+
 ## ▶ 2026-12-03 (latest): per-person database logins, step 4: schema and enrolment, not yet required (branch `per-person-db/step-4-schema-enrolment`, draft PR, not merged, not deployed)
 Unattended run on Shane's instruction (chat, 2026-12-03 9:30 AM CT; re-queued about 10:10 PM CT). No questions asked.
 Cut from `main` at `6751ab6`. PRs #10, #15 and #16 were not touched. Decisions D-225 to D-242. Plan: PR #10, section 3 and section 7 step 4. **Nothing is refused that was allowed before: no trigger
