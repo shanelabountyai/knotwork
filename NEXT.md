@@ -38,7 +38,12 @@ seed-couple, partner-logins demo (2), guard-search-path definer list.
    passed, 6 failed = the five pg_hba ones above + pure-helpers (fixed after, 88/88); e2e: the 10 specs above, not the
    full sweep (CI).
 
-**Next:** Shane reviews and merges the step 5 PR (it has a migration: never the nightly loop). Then the owed items in
+**PR #26, CI all green at `010432c`** after three fixes (details in the PR): owner connection reused in
+`signing-logins.ts` (the harness ran 194 s against its 180 s limit; now 119-156 s, faster than `main`); the seed gets
+`TEST_OWNER_URL` as its provisioner on the shipped leg (`seed-couple.test.ts`, `e2e/seed.ts`); the seed-couple link
+order flake (older than this branch).
+
+**Next:** Shane reviews and merges PR #26 (it has a migration: never the nightly loop). Then the owed items in
 the section below (N2 second half on a Neon branch; P1 device rows; the two saas-foundation asks).
 
 ## ▶ NEXT ITEM: per-person database logins, step 5, "guards on" (D-217, D-258)
