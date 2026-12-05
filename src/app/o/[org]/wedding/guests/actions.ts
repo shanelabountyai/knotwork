@@ -6,6 +6,7 @@ import { inOrg, type OrgCtx } from '@/core/authz/guards';
 import { withOrg, type Tx } from '@/core/db/rls';
 import { Refused } from '@/core/errors';
 import { logChange } from '@/lib/knotwork/changelog';
+import { signable, signedField } from '@/lib/knotwork/consent/signature';
 import { hasPending, propose } from '@/lib/knotwork/consent/store';
 import { loadWho, need, requireWedding, todayOf } from '@/lib/knotwork/context';
 import { dbOfDay, isRealDay } from '@/lib/knotwork/days';
@@ -172,16 +173,16 @@ export const markSaveTheDate = orgAction(null, z.object({ id: ref('household') }
 });
 
 /** Designated (guest-list removals): proposes only. */
-export const proposeGuestRemoval = orgAction(null, z.object({ id: ref('guest') }), async (ctx, i) => {
+export const proposeGuestRemoval = orgAction(null, z.object({ id: ref('guest'), ...signedField }), async (ctx, i) => signable(async () => {
   await withOrg(ctx, async (tx) => {
     need(await loadWho(tx, ctx), 'consent.propose');
     const g = await guestIn(tx, ctx, i.id);
     if (g.removedAt) throw new Refused('That guest was already removed.');
     if (await hasPending(tx, ctx, 'remove_guest', undefined, g.id)) throw new Refused('Removing this guest is already waiting for your partner.');
-    await propose(tx, ctx, await requireWedding(tx, ctx), 'remove_guest', { guestIds: [g.id] }, `Remove ${g.name} (${g.household.name}) from the guest list`);
+    await propose(tx, ctx, await requireWedding(tx, ctx), 'remove_guest', { guestIds: [g.id] }, `Remove ${g.name} (${g.household.name}) from the guest list`, { signedRequestId: i.signed[0] });
   });
   redirect(`/o/${ctx.slug}/wedding/approvals`);
-});
+}));
 
 // ---- waves (P0-4)
 

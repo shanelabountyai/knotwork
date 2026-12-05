@@ -10,6 +10,7 @@ import { ARCHIVE_REFUSAL, GRANT_SCOPES, isPartner, SCOPE_LABEL } from '@/lib/kno
 import { createExpense, takeSnapshot, type ExpenseInput } from '@/lib/knotwork/budget-store';
 import { logChange } from '@/lib/knotwork/changelog';
 import { spendNeedsConsent } from '@/lib/knotwork/consent/machine';
+import { signable, signedField } from '@/lib/knotwork/consent/signature';
 import { decide, hasPending, propose } from '@/lib/knotwork/consent/store';
 import { loadWedding, loadWho, need, requireWedding, todayOf } from '@/lib/knotwork/context';
 import { dbOfDay, isRealDay, showDay } from '@/lib/knotwork/days';
@@ -228,7 +229,7 @@ export const removeTask = orgAction(null, z.object({ id: ref('task') }), async (
 });
 
 /** Designated (change date): this only proposes. The proposer must have seen the preview they are proposing. */
-export const proposeDateMove = orgAction(null, z.object({ to: z.string().trim().refine(isRealDay, 'Pick the new date.'), fingerprint: z.string().trim().min(1, 'Look at the preview first.').max(32) }), async (ctx, i) => {
+export const proposeDateMove = orgAction(null, z.object({ to: z.string().trim().refine(isRealDay, 'Pick the new date.'), fingerprint: z.string().trim().min(1, 'Look at the preview first.').max(32), ...signedField }), async (ctx, i) => signable(async () => {
   await withOrg(ctx, async (tx) => {
     need(await loadWho(tx, ctx), 'consent.propose');
     const wedding = await requireWedding(tx, ctx);
@@ -236,10 +237,10 @@ export const proposeDateMove = orgAction(null, z.object({ to: z.string().trim().
     if (from === i.to) throw new Refused('The wedding is already on that date.');
     if (preview.fingerprint !== i.fingerprint) throw new Refused('The plan changed since this preview was made. Look at the new preview, then propose again.');
     if (await hasPending(tx, ctx, 'change_date')) throw new Refused('A date change is already waiting for your partner.');
-    await propose(tx, ctx, wedding, 'change_date', { from, to: i.to }, `Move the wedding from ${showDay(from)} to ${showDay(i.to)}`, { fingerprint: i.fingerprint });
+    await propose(tx, ctx, wedding, 'change_date', { from, to: i.to }, `Move the wedding from ${showDay(from)} to ${showDay(i.to)}`, { fingerprint: i.fingerprint, signedRequestId: i.signed[0] });
   });
   redirect(home(ctx, '/approvals'));
-});
+}));
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Budget (P0-7)
@@ -268,7 +269,7 @@ export const updateCategory = orgAction(null, z.object({ id: ref('budgetCategory
 });
 
 /** Records the spend, or, strictly over the threshold, proposes it (designated: spend > $X). Returns where it went. */
-async function spendOrPropose(tx: Tx, ctx: OrgCtx, input: ExpenseInput, label: string): Promise<'recorded' | 'proposed'> {
+async function spendOrPropose(tx: Tx, ctx: OrgCtx, input: ExpenseInput, label: string, signedRequestId: string | undefined): Promise<'recorded' | 'proposed'> {
   const wedding = await requireWedding(tx, ctx);
   if (input.amountCents <= 0) throw new Refused('The amount must be more than zero.');
   if (!spendNeedsConsent(input.amountCents, wedding.spendThresholdCents)) {
@@ -282,24 +283,24 @@ async function spendOrPropose(tx: Tx, ctx: OrgCtx, input: ExpenseInput, label: s
   await revealForProposal(tx, ctx, [{ kind: 'category', id: input.categoryId }, input.vendorId ? { kind: 'vendor', id: input.vendorId } : null]);
   const payload: Omit<ExpenseInput, 'secret'> & { secret?: unknown } = { ...input };
   delete payload.secret;
-  const r = await propose(tx, ctx, wedding, 'spend', payload as unknown as Prisma.InputJsonObject, `Spend ${usd(input.amountCents)}: ${label}`);
+  const r = await propose(tx, ctx, wedding, 'spend', payload as unknown as Prisma.InputJsonObject, `Spend ${usd(input.amountCents)}: ${label}`, { signedRequestId });
   return r.executed ? 'recorded' : 'proposed'; // solo mode (D-33) executes at once
 }
 
 export const addExpense = orgAction(
   null,
-  z.object({ categoryId: ref('budgetCategory'), vendorId: optionalRef('vendor'), description: text('What it was for', 200), amount: money('Amount'), paidOn: dayOrToday, privacy: privacyField }),
-  async (ctx, i) => {
+  z.object({ categoryId: ref('budgetCategory'), vendorId: optionalRef('vendor'), description: text('What it was for', 200), amount: money('Amount'), paidOn: dayOrToday, privacy: privacyField, ...signedField }),
+  async (ctx, i) => signable(async () => {
     const went = await withOrg(ctx, async (tx) => {
       need(await loadWho(tx, ctx), 'budget.edit');
       const c = await categoryIn(tx, ctx, i.categoryId);
       if (i.vendorId) await vendorIn(tx, ctx, i.vendorId);
       const paidOn = realDay(i.paidOn, todayOf(await requireWedding(tx, ctx)));
       const secret = await newSecret(tx, ctx, i.privacy);
-      return spendOrPropose(tx, ctx, { categoryId: c.id, vendorId: i.vendorId, description: i.description, amountCents: i.amount, paidOn, paymentId: null, secret }, `${i.description} (${c.name})`);
+      return spendOrPropose(tx, ctx, { categoryId: c.id, vendorId: i.vendorId, description: i.description, amountCents: i.amount, paidOn, paymentId: null, secret }, `${i.description} (${c.name})`, i.signed[0]);
     });
     redirect(home(ctx, went === 'proposed' ? '/approvals' : '/budget'));
-  },
+  }),
 );
 
 export const takeBudgetSnapshot = orgAction(null, z.object({ note: note(200) }), async (ctx, i) => {
@@ -346,30 +347,30 @@ export const updateVendor = orgAction(
 );
 
 /** Designated (book vendor): proposes only. */
-export const proposeBooking = orgAction(null, z.object({ id: ref('vendor') }), async (ctx, i) => {
+export const proposeBooking = orgAction(null, z.object({ id: ref('vendor'), ...signedField }), async (ctx, i) => signable(async () => {
   await withOrg(ctx, async (tx) => {
     need(await loadWho(tx, ctx), 'consent.propose');
     const v = await vendorIn(tx, ctx, i.id);
     if (v.status !== 'considering') throw new Refused(v.status === 'booked' ? 'That vendor is already booked.' : 'That vendor was dropped.');
     if (await hasPending(tx, ctx, 'book_vendor', v.id)) throw new Refused('Booking this vendor is already waiting for your partner.');
     await revealForProposal(tx, ctx, [{ kind: 'vendor', id: v.id }]); // designated: the approver sees what they approve
-    await propose(tx, ctx, await requireWedding(tx, ctx), 'book_vendor', { vendorId: v.id }, `Book ${v.name} (${v.category})`);
+    await propose(tx, ctx, await requireWedding(tx, ctx), 'book_vendor', { vendorId: v.id }, `Book ${v.name} (${v.category})`, { signedRequestId: i.signed[0] });
   });
   redirect(home(ctx, '/approvals'));
-});
+}));
 
 /** Designated (sign contract): proposes only. The total proposed is the total that gets signed. */
-export const proposeContract = orgAction(null, z.object({ id: ref('vendor'), total: money('Contract total') }), async (ctx, i) => {
+export const proposeContract = orgAction(null, z.object({ id: ref('vendor'), total: money('Contract total'), ...signedField }), async (ctx, i) => signable(async () => {
   await withOrg(ctx, async (tx) => {
     need(await loadWho(tx, ctx), 'consent.propose');
     const v = await vendorIn(tx, ctx, i.id);
     if (v.contractSignedOn) throw new Refused('That contract is already signed.');
     if (await hasPending(tx, ctx, 'sign_contract', v.id)) throw new Refused('Signing this contract is already waiting for your partner.');
     await revealForProposal(tx, ctx, [{ kind: 'vendor', id: v.id }]);
-    await propose(tx, ctx, await requireWedding(tx, ctx), 'sign_contract', { vendorId: v.id, totalCents: i.total }, `Sign the contract with ${v.name} for ${usd(i.total)}`);
+    await propose(tx, ctx, await requireWedding(tx, ctx), 'sign_contract', { vendorId: v.id, totalCents: i.total }, `Sign the contract with ${v.name} for ${usd(i.total)}`, { signedRequestId: i.signed[0] });
   });
   redirect(home(ctx, '/approvals'));
-});
+}));
 
 export const addVendorPayment = orgAction(
   null,
@@ -388,7 +389,7 @@ export const addVendorPayment = orgAction(
 );
 
 /** Pays a scheduled payment into a budget category: recorded, or proposed when it is over the threshold (D-24). */
-export const payVendorPayment = orgAction(null, z.object({ id: ref('vendorPayment'), categoryId: ref('budgetCategory'), paidOn: dayOrToday }), async (ctx, i) => {
+export const payVendorPayment = orgAction(null, z.object({ id: ref('vendorPayment'), categoryId: ref('budgetCategory'), paidOn: dayOrToday, ...signedField }), async (ctx, i) => signable(async () => {
   const out = await withOrg(ctx, async (tx) => {
     const who = await loadWho(tx, ctx);
     need(who, 'vendors.edit');
@@ -398,11 +399,11 @@ export const payVendorPayment = orgAction(null, z.object({ id: ref('vendorPaymen
     const c = await categoryIn(tx, ctx, i.categoryId);
     if (p.paidOn) throw new Refused('That payment has already been paid.');
     const paidOn = realDay(i.paidOn, todayOf(await requireWedding(tx, ctx)));
-    const went = await spendOrPropose(tx, ctx, { categoryId: c.id, vendorId: p.vendorId, description: `${p.vendor.name}: ${p.label}`, amountCents: p.amountCents, paidOn, paymentId: p.id }, `${p.vendor.name}: ${p.label}`);
+    const went = await spendOrPropose(tx, ctx, { categoryId: c.id, vendorId: p.vendorId, description: `${p.vendor.name}: ${p.label}`, amountCents: p.amountCents, paidOn, paymentId: p.id }, `${p.vendor.name}: ${p.label}`, i.signed[0]);
     return { went, vendorId: p.vendorId };
   });
   redirect(home(ctx, out.went === 'proposed' ? '/approvals' : `/vendors/${out.vendorId}`));
-});
+}));
 
 export const acknowledgeFlag = orgAction(null, z.object({ id: ref('vendorFlag'), note: note(500) }), async (ctx, i) => {
   await withOrg(ctx, async (tx) => {
@@ -430,48 +431,48 @@ export const regenerateBrief = orgAction(null, z.object({ id: ref('vendor') }), 
 const requestIn = async (tx: Tx, ctx: OrgCtx, id: string) => (await tx.consentRequest.findFirst({ where: { id, ...inOrg(ctx) }, select: { id: true } })) ?? notFound();
 
 /** The second key. The action it allows happens in this same transaction, or the approval does not happen either. */
-export const approveRequest = orgAction(null, z.object({ id: ref('consentRequest'), fingerprint: z.string().trim().max(32).default('') }), async (ctx, i) => {
+export const approveRequest = orgAction(null, z.object({ id: ref('consentRequest'), fingerprint: z.string().trim().max(32).default(''), ...signedField }), async (ctx, i) => signable(async () => {
   const d = await withOrg(ctx, async (tx) => {
     await requestIn(tx, ctx, i.id);
-    return decide(tx, ctx, i.id, 'approve', { fingerprint: i.fingerprint || undefined });
+    return decide(tx, ctx, i.id, 'approve', { fingerprint: i.fingerprint || undefined, signedRequestId: i.signed[0] });
   });
   if (!d.ok) throw new Refused(d.message);
   redirect(home(ctx, `/approvals?done=${i.id}`)); // round 2 (D-184): the page shows this request's result in place of its card
-});
+}));
 
-export const declineRequest = orgAction(null, z.object({ id: ref('consentRequest'), reason: note(500) }), async (ctx, i) => {
+export const declineRequest = orgAction(null, z.object({ id: ref('consentRequest'), reason: note(500), ...signedField }), async (ctx, i) => signable(async () => {
   const d = await withOrg(ctx, async (tx) => {
     await requestIn(tx, ctx, i.id);
-    return decide(tx, ctx, i.id, 'decline', { reason: i.reason });
+    return decide(tx, ctx, i.id, 'decline', { reason: i.reason, signedRequestId: i.signed[0] });
   });
   if (!d.ok) throw new Refused(d.message);
   redirect(home(ctx, `/approvals?done=${i.id}`)); // round 2 (D-184): the page shows this request's result in place of its card
-});
+}));
 
-export const withdrawRequest = orgAction(null, z.object({ id: ref('consentRequest') }), async (ctx, i) => {
+export const withdrawRequest = orgAction(null, z.object({ id: ref('consentRequest'), ...signedField }), async (ctx, i) => signable(async () => {
   const d = await withOrg(ctx, async (tx) => {
     await requestIn(tx, ctx, i.id);
-    return decide(tx, ctx, i.id, 'withdraw');
+    return decide(tx, ctx, i.id, 'withdraw', { signedRequestId: i.signed[0] });
   });
   if (!d.ok) throw new Refused(d.message);
   redirect(home(ctx, '/approvals'));
-});
+}));
 
 /** Designated (D-12): the rules themselves take two keys, or one partner could raise the threshold and spend alone. */
 export const proposeSettings = orgAction(
   null,
-  z.object({ spendThreshold: money('Spend threshold'), consentExpiryDays: wholeNumber('Days until a request expires', 1, 90), chaseBufferDays: wholeNumber('RSVP chase buffer', 0, 365) }),
-  async (ctx, i) => {
+  z.object({ spendThreshold: money('Spend threshold'), consentExpiryDays: wholeNumber('Days until a request expires', 1, 90), chaseBufferDays: wholeNumber('RSVP chase buffer', 0, 365), ...signedField }),
+  async (ctx, i) => signable(async () => {
     await withOrg(ctx, async (tx) => {
       need(await loadWho(tx, ctx), 'consent.propose');
       const w = await requireWedding(tx, ctx);
       if (w.spendThresholdCents === i.spendThreshold && w.consentExpiryDays === i.consentExpiryDays && w.chaseBufferDays === i.chaseBufferDays) throw new Refused('Those are already the rules.');
       if (await hasPending(tx, ctx, 'change_settings')) throw new Refused('A change to the rules is already waiting for your partner.');
       await propose(tx, ctx, w, 'change_settings', { spendThresholdCents: i.spendThreshold, consentExpiryDays: i.consentExpiryDays, chaseBufferDays: i.chaseBufferDays },
-        `Change the approval rules: spend over ${usd(i.spendThreshold)} needs both, requests expire after ${i.consentExpiryDays} days, RSVP chase buffer ${i.chaseBufferDays} days`);
+        `Change the approval rules: spend over ${usd(i.spendThreshold)} needs both, requests expire after ${i.consentExpiryDays} days, RSVP chase buffer ${i.chaseBufferDays} days`, { signedRequestId: i.signed[0] });
     });
     redirect(home(ctx, '/approvals'));
-  },
+  }),
 );
 
 // ---------------------------------------------------------------------------------------------------------------------

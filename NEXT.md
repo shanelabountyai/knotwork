@@ -1,5 +1,34 @@
 # NEXT
 
+## ▶ NEXT ITEM: step 5 "guards on", CONTINUE on branch `per-person-db/step-5-guards-on` (started 2026-12-05)
+**Done on the branch (committed, pushed, not a PR yet):** migration `20261205000000_knotwork_proven_actor` (trigger
+`ConsentRequest_proven_actor`, SECURITY DEFINER, pinned; steps aside for the four CHECKs, D-266); `consent/signature.ts`
+(`NeedsSignature`, `signable`, `signedField`, `digestOf`); `propose`/`decide` prepare before writing; all twelve
+designated entry points take `signed[]` and answer `{ sign: [...] }` first (D-265); contingency collects several;
+`seed:couple` signs as the demo logins (D-268); tests sign through `tests/knotwork/setup-sign.ts` + `signing-logins.ts`
+(D-267); harness row fixed; structure test now asserts "guards on". Invariants harness green; structure green.
+**Last full unit run (before the fixes after it):** 34 fails; fixed since: invariants (8), structure (2), pure-helpers,
+seed-couple, partner-logins demo (2), guard-search-path definer list.
+**Left, in order:**
+1. Tests that forge requests by raw SQL now need signatures (`signNew` / `signRow` in `signing-logins.ts`):
+   `two-key` (lines ~199, ~256: `db.consentRequest.create` and the raw approve), `solo` (3), `secrecy-db` (1),
+   `guard-used-request` (1), `guard-search-path` (4 temp-table tests), `guard-d172` (`forged()` at ~58 must use both
+   partners' signatures; the "NOT closed, D-190" test at ~355 becomes the plan's attacks 1 to 4). Never weaken one.
+2. **Five fails are this laptop, not the code:** local Postgres `pg_hba.conf` is `trust`, so wrong passwords log in
+   (`partner-logins-db` enrol + reset, `runtime-roles`, `signing-db` relay wrong-password). CI uses passwords. Do not
+   edit pg_hba (shared by every project); say so in the PR.
+3. New `tests/knotwork/proven-actor.test.ts`: the plan's 16 attacks (section 7, "Tests"), as `app_rw`-shaped and
+   `app_sys`-shaped (`appShaped()` in `signing.ts`), each failing with the trigger off (D-197's method), plus the
+   legitimate paths (retry inside the window after an execution refusal; approval after the proposer left).
+4. The browser: a client form wrapper for the twelve actions: on `{ sign }`, passkey → PRF → unwrap K (reuse
+   `signing/passkey.ts`, `crypto.ts`, the Signing panel's code) → relay locally (`signing/relay` route, op `sign`) or
+   Neon directly (`@neondatabase/serverless`, D-258: shared regional `api.<region>.aws.neon.tech` host; wrong password
+   = HTTP 400 no SQLSTATE; no retry on connection limit) → resubmit with `signed[]`. Demo users: public password, no
+   passkey (plan section 4). `connect-src` in `next.config.ts` (say in the PR that the shared host can't be narrowed).
+5. e2e: the 14 specs that propose/approve go through that wrapper; Playwright virtual authenticator with `hasPrf`.
+6. Docs: CLAUDE.md rule 2 (signature required), `PRODUCTIONIZE.md`, D-rows for the UI; then the gate; draft PR (has a
+   migration: Shane merges; the nightly loop must not).
+
 ## ▶ NEXT ITEM: per-person database logins, step 5, "guards on" (D-217, D-258)
 State on `main` (2026-12-05): the plan (#10) and steps 2, 3, 4 and 6 (#17 to #20) are merged; the spikes passed on Neon
 (D-256); the throwaway Neon project is deleted. **Step 5 is the next build:** the trigger `ConsentRequest_proven_actor`

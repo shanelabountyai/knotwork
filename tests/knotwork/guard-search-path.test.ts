@@ -91,9 +91,10 @@ describe('structure: every function in public pins its search_path, with pg_temp
     const unpinned = fns.filter((f) => (f.config ?? []).filter((s) => s.startsWith('search_path=')).join() !== PIN).map((f) => `${f.fn}: ${JSON.stringify(f.config)}`);
     expect(unpinned, 'create the function with: SET search_path = pg_catalog, public, pg_temp (the list, not one quoted string)').toEqual([]);
     // SECURITY DEFINER runs as the owner, so an unpinned one is the worst kind: none may be missed.
-    // Two: the template's, and since the per-person logins (plan PR #10, step 4) knotwork_sign, which has to be definer
-    // (its caller has no right on the private schema) and is pinned like every other (the list above found it).
-    expect(fns.filter((f) => f.definer).map((f) => f.fn)).toEqual(['knotwork_sign(text,uuid,uuid,text)', 'org_event_assign_seq()']);
+    // Three: the template's; since the per-person logins (plan PR #10, step 4) knotwork_sign; and since step 5 the
+    // trigger function that reads the signatures (D-265). Both Knotwork ones have to be definer (their caller has no
+    // right on the private schema) and are pinned like every other (the list above found them).
+    expect(fns.filter((f) => f.definer).map((f) => f.fn)).toEqual(['knotwork_request_proven_actor()', 'knotwork_sign(text,uuid,uuid,text)', 'org_event_assign_seq()']);
     // And nothing fires a function this query cannot see (a trigger function in another schema).
     const elsewhere = await db.$queryRaw<{ fn: string }[]>`
       SELECT DISTINCT t.tgfoid::regprocedure::text AS fn FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid JOIN pg_namespace n ON n.oid = p.pronamespace

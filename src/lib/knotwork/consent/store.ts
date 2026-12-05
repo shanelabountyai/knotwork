@@ -9,6 +9,7 @@ import { ARCHIVE_REFUSAL, isPartner } from '../access';
 import { logChange } from '../changelog';
 import { syncPairing, type WeddingRow } from '../context';
 import { executeApproved } from './execute';
+import { digestOf, NeedsSignature, requestIdFor, type SignRequest } from './signature';
 import { canPropose, expiresAt, KIND_LABEL, PLAN_KINDS, REFUSAL_MESSAGE, soloAllowed, transition, type ConsentEvent, type ConsentKind, type ConsentStatus } from './machine';
 
 type Ctx = { orgId: string; userId: string; role: string };
@@ -18,14 +19,23 @@ type Ctx = { orgId: string; userId: string; role: string };
  * partner, never paired) the request is approved and executed at once, marked solo, in this same transaction; a date
  * move then needs the fingerprint of the preview the proposer saw. Returns whether it executed.
  */
-export async function propose(tx: Tx, ctx: Ctx, wedding: WeddingRow, kind: ConsentKind, payload: Prisma.InputJsonObject, summary: string, opts: { fingerprint?: string } = {}) {
+export async function propose(tx: Tx, ctx: Ctx, wedding: WeddingRow, kind: ConsentKind, payload: Prisma.InputJsonObject, summary: string, opts: { fingerprint?: string; signedRequestId?: string; prepared?: SignRequest[] } = {}) {
   const actor = { userId: ctx.userId, isPartner: isPartner(ctx.role) };
   if (!canPropose(actor)) throw new Refused('Only the two partners can ask for this.');
   if (PLAN_KINDS.includes(kind) && wedding.mode === 'life') throw new Refused(ARCHIVE_REFUSAL); // D-144: the plan is an archive
   const pairing = await syncPairing(tx, ctx, wedding);
+  // Prepare (D-265): everything above has passed; ask the partner to sign this exact request, and write nothing. A
+  // caller proposing several at once passes `prepared`, collects them all, and throws NeedsSignature itself.
+  const id = requestIdFor(opts.signedRequestId);
+  if (!opts.signedRequestId) {
+    const sign: SignRequest = { requestId: id, action: 'propose', digest: await digestOf(tx, { id, orgId: ctx.orgId, kind, proposerId: ctx.userId, payload, summary }) };
+    if (!opts.prepared) throw new NeedsSignature([sign]);
+    opts.prepared.push(sign);
+    return { id, executed: false };
+  }
   const t = now();
   const r = await tx.consentRequest.create({
-    data: { orgId: ctx.orgId, kind, payload, summary, proposerId: ctx.userId, proposedAt: t, expiresAt: new Date(expiresAt(t.getTime(), wedding.consentExpiryDays)) },
+    data: { id, orgId: ctx.orgId, kind, payload, summary, proposerId: ctx.userId, proposedAt: t, expiresAt: new Date(expiresAt(t.getTime(), wedding.consentExpiryDays)) },
   });
   await logChange(tx, ctx, 'request', 'proposed', r.id, summary, null, { kind, status: 'pending', expiresAt: r.expiresAt });
   if (!soloAllowed({ partnerCount: pairing.partnerCount, everPaired: !!pairing.wedding.pairedAt }, actor)) return { ...r, executed: false };
@@ -60,7 +70,7 @@ export type Decision = { ok: true; status: ConsentStatus } | { ok: false; messag
  * Returns a refusal instead of throwing, so that an overdue request's `expired` status still commits; a refusal from
  * execution (the vendor is gone, the plan changed) throws and rolls the approval back with it.
  */
-export async function decide(tx: Tx, ctx: Ctx, id: string, event: Exclude<ConsentEvent, 'expire'>, opts: { fingerprint?: string; reason?: string } = {}): Promise<Decision> {
+export async function decide(tx: Tx, ctx: Ctx, id: string, event: Exclude<ConsentEvent, 'expire'>, opts: { fingerprint?: string; reason?: string; signedRequestId?: string } = {}): Promise<Decision> {
   const [locked] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "ConsentRequest" WHERE id = ${id}::uuid AND "orgId" = ${ctx.orgId}::uuid FOR UPDATE`;
   if (!locked) throw new Error('decide() needs a request of this org');
   const r = await tx.consentRequest.findUniqueOrThrow({ where: { id } });
@@ -73,6 +83,8 @@ export async function decide(tx: Tx, ctx: Ctx, id: string, event: Exclude<Consen
     }
     return { ok: false, message: REFUSAL_MESSAGE[out.reason] };
   }
+  // Prepare (D-265): the decision is allowed; ask the person making it to sign this request's content first.
+  if (opts.signedRequestId !== id) throw new NeedsSignature([{ requestId: id, action: event, digest: await digestOf(tx, r) }]);
   if (out.status === 'approved') {
     // One UPDATE writes the second key and the execution time; the action follows in this same transaction.
     await tx.consentRequest.update({ where: { id }, data: { status: 'approved', deciderId: ctx.userId, decidedAt: t, executedAt: t } });
