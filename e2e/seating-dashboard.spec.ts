@@ -12,7 +12,7 @@ import pg from 'pg';
 //   3. The caterer's read-only link: opened with no account it shows the counts and no guest's name, with the
 //      no-store, no-referrer headers; replaced, the old link is a 404 like any unknown one.
 const ORG = '/o/juniper-rowan';
-const db = new pg.Pool({ connectionString: process.env.DATABASE_URL_SYSTEM ?? process.env.DATABASE_URL, max: 1 });
+const db = new pg.Pool({ connectionString: process.env.TEST_OWNER_URL || (process.env.DATABASE_URL_SYSTEM ?? process.env.DATABASE_URL), max: 1 });
 let juniper: Page;
 
 async function signIn(browser: Browser, email: string): Promise<Page> {
