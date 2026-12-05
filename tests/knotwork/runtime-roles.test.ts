@@ -159,6 +159,10 @@ describe('the operator\'s script that makes the two logins', () => {
     ['TRIGGER on a guarded table, which lets it add a trigger ahead of the guard', (r: string) => `GRANT TRIGGER ON "AuditEvent" TO "${r}"`, (r: string) => `REVOKE TRIGGER ON "AuditEvent" FROM "${r}"`, /holds TRIGGER on the table AuditEvent/],
     ['TRUNCATE', (r: string) => `GRANT TRUNCATE ON "ConsentRequest" TO "${r}"`, (r: string) => `REVOKE TRUNCATE ON "ConsentRequest" FROM "${r}"`, /holds TRUNCATE on the table ConsentRequest/],
     ['CREATE on schema public', (r: string) => `GRANT CREATE ON SCHEMA public TO "${r}"`, (r: string) => `REVOKE CREATE ON SCHEMA public FROM "${r}"`, /may create objects in schema public/],
+    // Found by the pre-merge review (D-271): three more, each passed as fit before.
+    ['session_replication_role = replica as its login default, which switches every trigger off with no SET at all', (r: string) => `ALTER ROLE "${r}" SET session_replication_role = 'replica'`, (r: string) => `ALTER ROLE "${r}" RESET session_replication_role`, /has session_replication_role=replica as a login default/],
+    ['a schema of its own beside public (step 4\'s knotwork_private is one such)', (r: string) => `CREATE SCHEMA kw_runtime_private; GRANT USAGE ON SCHEMA kw_runtime_private TO "${r}"`, () => 'DROP SCHEMA kw_runtime_private', /may use the schema kw_runtime_private, which PUBLIC may not/],
+    ['EXECUTE on a function PUBLIC may not run (step 4\'s knotwork_sign is one such)', (r: string) => `CREATE FUNCTION public.kw_runtime_fn() RETURNS integer LANGUAGE sql SET search_path = pg_catalog, public, pg_temp AS 'SELECT 1'; REVOKE EXECUTE ON FUNCTION public.kw_runtime_fn() FROM PUBLIC; GRANT EXECUTE ON FUNCTION public.kw_runtime_fn() TO "${r}"`, () => 'DROP FUNCTION public.kw_runtime_fn()', /may run the function kw_runtime_fn, which PUBLIC may not/],
     ['one column of the migration history', (r: string) => `GRANT UPDATE (checksum) ON "_prisma_migrations" TO "${r}"`, (r: string) => `REVOKE UPDATE (checksum) ON "_prisma_migrations" FROM "${r}"`, /may write the migration history \(UPDATE\)/],
   ])('a login granted %s is not fit to run as', async (_what, grant, revoke, sentence) => {
     await ensureAppRoles(owner, pw, { roles });
@@ -201,7 +205,13 @@ describe('nothing the app ships reads the owner\'s URL', () => {
   });
   it('the operator\'s credentials are read by the operator\'s scripts only, and nothing under src/ imports those scripts', () => {
     const src = files('src/**/*.{ts,tsx}');
-    expect(src.filter((f) => /KNOTWORK_OWNER_URL|KNOTWORK_APP_(RW|SYS)_PASSWORD|scripts\/knotwork\/operator|app-roles/.test(read(f)))).toEqual([]);
+    // Code, not comments (the pre-merge review, D-270): a file under src/ may NAME an operator script in a sentence, as
+    // step 4's signing/operator-key.ts does ("made by scripts/knotwork/operator/keygen.ts"); it may not import one or
+    // read the operator's credentials. On the raw text this test went red on every CI leg once steps 4 and 6 were both merged.
+    expect(src.filter((f) => /KNOTWORK_OWNER_URL|KNOTWORK_APP_(RW|SYS)_PASSWORD|scripts\/knotwork\/operator|app-roles/.test(strip(read(f))))).toEqual([]);
+    // ... and the scan still bites: the same pattern on code that does import one.
+    expect(/scripts\/knotwork\/operator/.test(strip("// a comment naming scripts/knotwork/operator/keygen.ts\nimport { x } from '../../../scripts/knotwork/operator/lib';"))).toBe(true);
+    expect(/scripts\/knotwork\/operator/.test(strip('// a comment naming scripts/knotwork/operator/keygen.ts\nexport const y = 1;'))).toBe(false);
     expect(src.filter((f) => /\b(CREATE|ALTER|DROP)\s+ROLE\b/i.test(strip(read(f))))).toEqual([]);
   });
   it('CI has the shipped leg: the operator\'s script makes the logins, and the app gets neither the owner\'s URL nor a migration URL', () => {
