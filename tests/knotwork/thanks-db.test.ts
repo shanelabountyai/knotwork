@@ -139,6 +139,7 @@ describe('one ledger, three sources, aged on read (PRD P1-3)', () => {
     const html = await page();
     expect(html).toContain('The Lindqvists</strong>, toward Record player (a group gift)');
     expect(html).toContain('The Lindqvists,\n\nThank you so much for giving toward Record player.');
+    expect(html).not.toContain('Dear The Lindqvists'); // DUX-6 (D-205): the line above alone would also match the old greeting (D-210)
     expect(html).toContain('With love,\njuniper@example.test &amp; rowan@example.test');
     expect(html).not.toMatch(/123\.45|12345/);
     expect(JSON.stringify(await obligations())).not.toMatch(/123\.45|12345|Cents|amount/);

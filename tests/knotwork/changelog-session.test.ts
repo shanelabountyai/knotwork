@@ -98,8 +98,8 @@ describe('a scripted edit session', () => {
     // gift log, store items and claims (P1-3, P1-8) by gifts-db.test.ts's session, through gifts/actions.ts; name changes
     // (P1-4) and contingency plans (P1-6) by namechange-db.test.ts and contingency-db.test.ts, and the seating chart (P1-5) by
     // seating-db.test.ts, through their own action files; Phase 5's household tasks by lifeadmin-db.test.ts, through
-    // life/actions.ts.)
-    const guestEntities = ['household', 'guest', 'wave', 'guestplan', 'song', 'registry', 'gift', 'thankyou', 'photoevent', 'photo', 'photodevice', 'attachment', 'funder', 'pledge', 'receipt', 'allocation', 'giftlog', 'registrylink', 'claim', 'namechange', 'contingency', 'seating', 'recurring'];
+    // life/actions.ts; a partner's signing passkeys (plan PR #10, step 4) by signing-db.test.ts, through signing/actions.ts.)
+    const guestEntities = ['household', 'guest', 'wave', 'guestplan', 'song', 'registry', 'gift', 'thankyou', 'photoevent', 'photo', 'photodevice', 'attachment', 'funder', 'pledge', 'receipt', 'allocation', 'giftlog', 'registrylink', 'claim', 'namechange', 'contingency', 'seating', 'recurring', 'signing'];
     expect([...new Set(all.map((e) => parseAction(e.action)!.entity))].sort()).toEqual(ENTITIES.filter((e) => !guestEntities.includes(e)).sort());
     expect(all.every((e) => e.at instanceof Date)).toBe(true);
     // An update logs only what changed: the vendor's name was posted every time and never appears as a change.
