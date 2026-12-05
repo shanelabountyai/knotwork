@@ -1,6 +1,7 @@
-import { execFileSync, execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { seedCouple } from './seed';
 import pg from 'pg';
 
 // Plan PR #10, step 4: a partner's signing passkey, in a real browser (Chromium with a DevTools virtual authenticator;
@@ -202,10 +203,7 @@ test('the page and the relay are not there for a helper', async ({ browser }) =>
 });
 
 test('the demo couple sign with public demo logins, no passkey, and cannot enrol (Q7)', async ({ browser }) => {
-  // The seed makes the demo logins only with the provisioner's or the owner's URL; where the app's logins are not the
-  // owner (CI's shipped leg, DIRECT_URL empty) this test hands it the owner's, as the operator would (D-264).
-  const operator = process.env.TEST_OWNER_URL && !process.env.KNOTWORK_PROVISIONER_URL ? { KNOTWORK_PROVISIONER_URL: process.env.TEST_OWNER_URL } : {};
-  execSync('npm run seed:couple:test', { env: { ...process.env, ...operator } });
+  seedCouple(); // with the owner's URL as the provisioner where the app's logins are not the owner (D-264)
   const page = await (await browser.newContext()).newPage();
   await page.goto('/demo');
   await page.getByRole('button', { name: 'juniper@knotwork.demo.test' }).click();
