@@ -38,6 +38,7 @@
     "seed:couple:test": "dotenv -e .env.test -e .env.local -- tsx scripts/knotwork/seed-couple.ts"
   },
   "dependencies": {
+    "@neondatabase/serverless": "1.2.2",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "next": "^16.4.5",

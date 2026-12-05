@@ -594,6 +594,7 @@ describe('a Postgres login per partner (plan PR #10, step 4): the app holds no p
   const strip = (text: string) => text.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '');
   const RELAY = 'src/lib/knotwork/signing/relay.ts';
   const ROUTE = 'src/app/o/[org]/wedding/signing/relay/route.ts';
+  const SIGN = 'src/lib/knotwork/signing/sign.ts';
 
   it('nothing in src/ creates, alters or drops a role, names the private schema or the provisioner, or reads an operator credential', () => {
     expect(filesWith(/\b(CREATE|ALTER|DROP)\s+(ROLE|USER)\b/i)).toEqual([]);
@@ -604,8 +605,14 @@ describe('a Postgres login per partner (plan PR #10, step 4): the app holds no p
     expect(filesWith(/\b(openSealed|importOperatorPrivateKey)\(/).filter((f) => f !== 'src/lib/knotwork/signing/crypto.ts')).toEqual([]);
   });
 
-  it('the only partner-login call in src/ is knotwork_sign, and only the relay makes it; the relay is the only file with a connection of its own', () => {
-    expect(filesWith(/knotwork_sign\b/)).toEqual([RELAY]);
+  it('the only partner-login call in src/ is knotwork_sign, made by the relay and by the browser; the relay is the only file with a connection of its own', () => {
+    // Two callers, the two routes of sign.ts: the localhost relay, and the browser straight to Neon (step 5, D-204).
+    expect(filesWith(/knotwork_sign\b/)).toEqual([RELAY, SIGN].sort());
+    const browser = read(SIGN); // not strip(): its URL has a "//" in it
+    expect(browser).not.toMatch(/from 'pg'|node:/); // the page's route opens no server connection
+    expect(browser).toContain('${partnerRoleName(userId)}:${password}@${host}'); // the login is the signed-in person's, given by the server
+    expect(browser).toContain('[r.action, orgId, r.requestId, r.digest]');
+    expect(browser).not.toMatch(/console\.|localStorage|sessionStorage|indexedDB/); // the password is not logged or kept
     expect(filesWith(/\bpg\.(Client|Pool)\b|from 'pg'/).filter((f) => !f.startsWith('src/core/') && !f.startsWith('src/modules/'))).toEqual([RELAY]);
     const text = strip(read(RELAY));
     // Allowed or not is decided before the body (the password) is read, and the login and workspace never come from the body.

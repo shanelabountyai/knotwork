@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { inOrg, requireOrg } from '@/core/authz/guards';
 import { now } from '@/core/clock';
-import { ActionForm } from '@/core/ui/action-form';
 import { isRealDay, showDay } from '@/lib/knotwork/days';
 import { movePreview } from '@/lib/knotwork/secrecy/views';
 import { proposeDateMove } from '../actions';
 import { MovePreviewView, NoWedding, WeddingNav } from '../bits';
 import { Keys } from '@/app/ui/kw';
 import { partnerName, view } from '../view';
+import { SignedForm } from '../signed-form';
 
 export const metadata = { title: 'Move the date' };
 
@@ -39,11 +39,11 @@ export default async function MoveDate({ params, searchParams }: { params: Promi
           <h2>Preview</h2>
           <MovePreviewView preview={move.preview} plan={move.plan} from={move.from} to={to} />
           <div className="card">
-            <ActionForm action={proposeDateMove.bind(null, ctx.slug)}>
+            <SignedForm ctx={ctx} action={proposeDateMove.bind(null, ctx.slug)}>
               <input type="hidden" name="to" value={to} />
               <input type="hidden" name="fingerprint" value={move.preview.fingerprint} />
               <button type="submit">Propose this move</button>
-            </ActionForm>
+            </SignedForm>
             {v.partners.length < 2 && !v.wedding.pairedAt
               ? <Keys state="solo" />
               : <Keys state="none" partner={partnerName(v, ctx.userId)} />}
