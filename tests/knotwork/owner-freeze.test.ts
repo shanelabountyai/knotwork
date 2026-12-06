@@ -267,9 +267,10 @@ describe('the review\'s findings', () => {
 // read can see a row that is being deleted, or that was deleted after this transaction's snapshot; the insert then
 // went through unjudged. The function now locks that row (FOR UPDATE) before it believes it.
 describe('the second review\'s finding: a partner row that is going, or gone, is not "already there"', () => {
+  const url = (TEST_OWNER_URL || process.env.DIRECT_URL || process.env.DATABASE_URL_SYSTEM || process.env.DATABASE_URL)!; // as the other block (main's form)
   const opened: pg.Client[] = [];
   const session = async () => {
-    const cl = new pg.Client({ connectionString: OWNER_URL });
+    const cl = new pg.Client({ connectionString: url });
     await cl.connect();
     opened.push(cl);
     return cl;
