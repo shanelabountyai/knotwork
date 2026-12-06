@@ -3,6 +3,7 @@ import { fingerprintOf, fromB64, importOperatorPrivateKey, isOperatorPublicKey, 
 import { DEV_OPERATOR_PUBLIC_KEY, enrolmentKey, OPERATOR_PUBLIC_KEY } from '@/lib/knotwork/signing/operator-key';
 import { relayAllowed, servedLocally } from '@/lib/knotwork/signing/relay-guard';
 import { relay } from '@/lib/knotwork/signing/relay';
+import { refusal, signRoute } from '@/lib/knotwork/signing/sign';
 import { DEMO_PARTNER_PASSWORDS, MAX_AUTHENTICATORS, partnerRoleName, SIGN_ACTIONS } from '@/lib/knotwork/signing/roles';
 import { isCredentialId, isSealedKey, isWrappedKey } from '@/lib/knotwork/signing/store';
 import { DEV_KEY_SENTENCE, devOperatorJwk, devOperatorKey } from '../../scripts/knotwork/operator/dev-key';
@@ -171,5 +172,24 @@ describe('names and limits', () => {
     expect(isCredentialId('A'.repeat(22))).toBe(true);
     expect(isCredentialId('short')).toBe(false);
     expect(isCredentialId('A'.repeat(1367))).toBe(false);
+  });
+});
+
+// Step 5, the browser's side (sign.ts): which route a page signs by, and how a refusal reads.
+describe('signing from the page', () => {
+  it('signs through the relay only where relay-guard allows it, through Neon only on a Neon host, nowhere else', () => {
+    expect(signRoute('postgresql://app_rw:x@localhost:5432/knotwork', {}, 'w')).toEqual({ via: 'relay', slug: 'w' });
+    expect(signRoute('postgresql://app_rw:x@localhost:5432/knotwork', { VERCEL: '1' }, 'w')).toBeNull();
+    const neon = signRoute('postgresql://app_rw:secret@ep-a-b-123-pooler.us-east-2.aws.neon.tech/knot%20db?sslmode=require', { VERCEL: '1' }, 'w');
+    expect(neon).toEqual({ via: 'neon', host: 'ep-a-b-123-pooler.us-east-2.aws.neon.tech', database: 'knot db' });
+    expect(JSON.stringify(neon)).not.toContain('secret'); // the app's own credentials never reach the page
+    expect(signRoute('postgresql://u:p@db.example.com/k', {}, 'w')).toBeNull();
+    expect(signRoute('postgresql://u:p@neon.tech.example.com/k', {}, 'w')).toBeNull();
+    expect(signRoute(undefined, {}, 'w')).toBeNull();
+  });
+  it('reads a wrong password by its message, not a SQLSTATE (Neon sends none, D-257)', () => {
+    expect(refusal(new Error("password authentication failed for user 'kwp_1'"))).toMatch(/did not accept your signing login/);
+    expect(refusal(new Error('knotwork sign: that request is not in your workspace'))).toBe('Not signed: that request is not in your workspace.');
+    expect(refusal(new Error('fetch failed'))).toBe('Not signed: the database refused it.');
   });
 });

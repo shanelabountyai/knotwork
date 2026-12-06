@@ -1,6 +1,6 @@
-import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { seedCouple } from './seed';
 import { inspect } from '../src/lib/knotwork/uploads/inspect';
 
 // The photo wall on the served pages (PRD P0-6; docs/knotwork/PHASE-3-PLAN.md section 3), and the capstone's third
@@ -23,7 +23,7 @@ async function signIn(browser: Browser, email: string): Promise<Page> {
 
 test.describe.configure({ mode: 'serial' });
 test.beforeAll(async ({ browser }) => {
-  execSync('npm run seed:couple:test');
+  seedCouple();
   juniper = await signIn(browser, 'juniper@knotwork.demo.test');
 });
 

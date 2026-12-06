@@ -1,5 +1,51 @@
 # NEXT
 
+## ▶ Step 5 "guards on": built, draft PR open on `per-person-db/step-5-guards-on` (2026-12-05); Shane merges
+**Done on the branch (committed, pushed, not a PR yet):** migration `20261205000000_knotwork_proven_actor` (trigger
+`ConsentRequest_proven_actor`, SECURITY DEFINER, pinned; steps aside for the four CHECKs, D-266); `consent/signature.ts`
+(`NeedsSignature`, `signable`, `signedField`, `digestOf`); `propose`/`decide` prepare before writing; all twelve
+designated entry points take `signed[]` and answer `{ sign: [...] }` first (D-265); contingency collects several;
+`seed:couple` signs as the demo logins (D-268); tests sign through `tests/knotwork/setup-sign.ts` + `signing-logins.ts`
+(D-267); harness row fixed; structure test now asserts "guards on". Invariants harness green; structure green.
+**Last full unit run (before the fixes after it):** 34 fails; fixed since: invariants (8), structure (2), pure-helpers,
+seed-couple, partner-logins demo (2), guard-search-path definer list.
+**Left, in order:**
+1. ~~Tests that forge requests by raw SQL~~ **done** (2026-12-05): `proposed()` + `signRow()` in `signing-logins.ts`;
+   solo's helper-proposed row is now refused at birth (asserted), and the proposer check is kept with a since-removed
+   partner's request; guard-d172's "NOT closed, D-190" test is now attacks 1 to 4, and fails with the trigger off.
+   Full run: 1724 passed, 6 failed = the five pg_hba ones below + the template harness at its fixed 180 s (alone it
+   passes in 158.6 s, inside D-214's 132-157 s on `main`: D-262, not this step).
+2. **Five fails are this laptop, not the code:** local Postgres `pg_hba.conf` is `trust`, so wrong passwords log in
+   (`partner-logins-db` enrol + reset + demo public password, `runtime-roles`, `signing-db` relay wrong-password). CI uses passwords. Do not
+   edit pg_hba (shared by every project); say so in the PR.
+3. ~~New `tests/knotwork/proven-actor.test.ts`~~ **done** (2026-12-05): attacks 1, 2, 3a/b, 7a-e, 8, 15a/b (demo user and another workspace's partner), unsigned decline and withdraw, each as app_rw- and app_sys-shaped, each going through with the trigger off; legitimate paths: two keys by SQL, signed decline/withdraw, unsigned expiry, retry after rollback, attack 16, approval after the proposer left, the unsigned first answer writes nothing. 49/49. Attacks 5, 6, 9-14 already live in partner-logins-db, owner-freeze, guard-search-path, runtime-roles (header of the file says where). `proposed()` now keeps `kind` literal (`const T`), which fixed 4 typecheck errors on the branch. Original item: the plan's 16 attacks (section 7, "Tests"), as `app_rw`-shaped and
+   `app_sys`-shaped (`appShaped()` in `signing.ts`), each failing with the trigger off (D-197's method), plus the
+   legitimate paths (retry inside the window after an execution refusal; approval after the proposer left).
+4. ~~The browser~~ **done** (2026-12-05, D-269 to D-271): `SignedForm` on the 13 forms; `signing/sign.ts` (relay or Neon, driver 1.2.2 pinned); `connect-src`; structure test names the second caller. e2e knotwork + headers 8/8 (demo partners auto-sign via the relay). Neon route not run against Neon. Original item: a client form wrapper for the twelve actions: on `{ sign }`, passkey → PRF → unwrap K (reuse
+   `signing/passkey.ts`, `crypto.ts`, the Signing panel's code) → relay locally (`signing/relay` route, op `sign`) or
+   Neon directly (`@neondatabase/serverless`, D-258: shared regional `api.<region>.aws.neon.tech` host; wrong password
+   = HTTP 400 no SQLSTATE; no retry on connection limit) → resubmit with `signed[]`. Demo users: public password, no
+   passkey (plan section 4). `connect-src` in `next.config.ts` (say in the PR that the shared host can't be narrowed).
+5. ~~e2e~~ **done** (2026-12-05, D-272): one passkey test in `e2e/signing.spec.ts` (Pat proposes a date move:
+   prepare writes nothing, "Confirm with your passkey" signs via the relay, Pat's `propose` signature is used; Sam,
+   no device, gets "this account has none" and nothing changes). The demo-partner specs already go through
+   `SignedForm`: contingency-namechange, design, lifeadmin, productionize, secrecy, photos, guests, gifts, demo 35/35;
+   signing 5/5.
+6. ~~Docs and gate~~ **done** (2026-12-05): CLAUDE.md rule 2, `PRODUCTIONIZE.md`, D-272. Two regressions from item 4
+   found by the full unit run and fixed: `tests/knotwork/render.ts` now uses `prerender` (an async `SignedForm` inside
+   a page broke `renderToStaticMarkup`: secrecy-db, lifeadmin-db and others), and `signing/sign.ts` is on the pure list.
+   Gate: lint, typecheck, drift (clean against v1.7.0, tag fetched from GitHub), check-modules, pytest 132; unit 1775
+   passed, 6 failed = the five pg_hba ones above + pure-helpers (fixed after, 88/88); e2e: the 10 specs above, not the
+   full sweep (CI).
+
+**PR #26, CI all green at `010432c`** after three fixes (details in the PR): owner connection reused in
+`signing-logins.ts` (the harness ran 194 s against its 180 s limit; now 119-156 s, faster than `main`); the seed gets
+`TEST_OWNER_URL` as its provisioner on the shipped leg (`seed-couple.test.ts`, `e2e/seed.ts`); the seed-couple link
+order flake (older than this branch).
+
+**Next:** Shane reviews and merges PR #26 (it has a migration: never the nightly loop). Then the owed items in
+the section below (N2 second half on a Neon branch; P1 device rows; the two saas-foundation asks).
+
 ## ▶ NEXT ITEM: per-person database logins, step 5, "guards on" (D-217, D-258)
 State on `main` (2026-12-05): the plan (#10) and steps 2, 3, 4 and 6 (#17 to #20) are merged; the spikes passed on Neon
 (D-256); the throwaway Neon project is deleted. **Step 5 is the next build:** the trigger `ConsentRequest_proven_actor`

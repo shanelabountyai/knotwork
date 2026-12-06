@@ -4,7 +4,10 @@ import type { NextConfig } from 'next';
 const securityHeaders = [
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
-  { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+  // connect-src (plan step 5): the page talks to this app and, to sign, to Neon's shared regional HTTP host
+  // (`api.<region>.aws.neon.tech`, D-258). That host serves every Neon database, so this cannot stop a script on the
+  // page from reaching another Neon database there; it stops every other destination.
+  { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; connect-src 'self' https://*.aws.neon.tech" },
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
 ];
 

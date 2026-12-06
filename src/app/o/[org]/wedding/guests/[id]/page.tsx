@@ -13,6 +13,7 @@ import { NoWedding, WeddingNav } from '../../bits';
 import { view } from '../../view';
 import { addGuest, markSaveTheDate, newRsvpLink, proposeGuestRemoval, recordRsvp, setReminderChannel, showRsvpLink, updateGuest, updateHousehold } from '../actions';
 import { GuestNav } from '../nav';
+import { SignedForm } from '../../signed-form';
 
 export const metadata = { title: 'Household' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -94,10 +95,10 @@ export default async function HouseholdPage({ params }: { params: Promise<{ org:
             </ActionForm>
           )}
           {isPartner(ctx.role) && (
-            <ActionForm action={bind(proposeGuestRemoval)}>
+            <SignedForm ctx={ctx} action={bind(proposeGuestRemoval)}>
               <input type="hidden" name="id" value={g.id} />
               <button type="submit">Propose removing {g.name}</button>
-            </ActionForm>
+            </SignedForm>
           )}
         </article>
       ))}
