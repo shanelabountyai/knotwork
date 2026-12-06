@@ -434,6 +434,10 @@ describe('the lock migration (D-275, D-196)', () => {
     // The new trigger exists before the old one goes: stopped half way, the table has both, never neither.
     expect(code.indexOf('CREATE TRIGGER')).toBeLessThan(code.indexOf('DROP TRIGGER'));
   });
+  it('the app\'s login may lock a membership row: FOR UPDATE needs UPDATE as well as INSERT, or no owner could be added (D-278)', async () => {
+    const [r] = await db.$queryRaw<{ ok: boolean }[]>`SELECT has_table_privilege(current_user, '"Membership"', 'INSERT') AND has_table_privilege(current_user, '"Membership"', 'UPDATE') AS ok`;
+    expect(r!.ok).toBe(true);
+  });
   it('the new function is the old one but for the lock: PERFORM ... FOR UPDATE; IF FOUND in place of the EXISTS read', () => {
     const before = strip(body(old, 'knotwork_owner_freeze'));
     const after = strip(body(lock, 'knotwork_owner_freeze_locked'));
