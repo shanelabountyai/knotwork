@@ -10,6 +10,7 @@ import { checkCap, countRoles, enrol, ensureDemoLogins, ensureProvisioner, Opera
 import { COUPLE, LIFE_COUPLE, seedCouple, seedLifeCouple } from '../../scripts/knotwork/seed-couple';
 import { resetAuthTables } from '../helpers/auth';
 import { addMember, makeOrg } from '../helpers/org';
+import { TEST_OWNER_URL } from '../helpers/owner';
 import { db, makeWedding, type Couple } from './db';
 import { appShaped, DIGEST, dropPartnerLogins, enrolPartner, fileEnrolment, loginRefusal, open, owner, provisioner, PROVISIONER_PASSWORD, urlAs } from './signing';
 
@@ -486,6 +487,11 @@ describe('the sweep: logins left behind by a deleted workspace or account', () =
 });
 
 describe('the demo couple (owner decision Q7): public logins, for the demo workspace only', () => {
+  // The seed makes these logins only with the provisioner's or the owner's URL (seed-couple.ts, demoLogins); where
+  // the app's logins are not the owner (CI's shipped leg) the test hands it the owner's, as the operator would.
+  const before = process.env.KNOTWORK_PROVISIONER_URL;
+  beforeAll(() => { if (TEST_OWNER_URL && !before) process.env.KNOTWORK_PROVISIONER_URL = TEST_OWNER_URL; });
+  afterAll(() => { if (before === undefined) delete process.env.KNOTWORK_PROVISIONER_URL; else process.env.KNOTWORK_PROVISIONER_URL = before; });
   it('seed:couple makes them; they sign for the demo workspace and nowhere else; a re-seed moves them with it', async () => {
     await resetAuthTables();
     await seedCouple();

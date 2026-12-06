@@ -9,7 +9,7 @@ import { addDays, dayOfDb, todayIn } from '@/lib/knotwork/days';
 import { previewDateMove } from '@/lib/knotwork/schedule/store';
 import { resetAuthTables } from '../helpers/auth';
 import { addMember, makeOrg } from '../helpers/org';
-import { as, db, log, ok, refused, snapshot } from './db';
+import { as, db, log, ok, ownerSql, refused, snapshot } from './db';
 
 // D-33 (owner decision, 2026-11-24): until a second partner has ever been in the workspace, the only partner's
 // designated actions execute at once, single-signed and marked solo. Once two partners have been seen, two keys, for
@@ -168,11 +168,11 @@ describe('workspaces that already had two partners before solo mode existed', ()
   // The state the solo migration left behind: two partners and no latch. The latch triggers came later (D-56), so
   // they are switched off while that state is built.
   const beforeTheLatch = async <T>(fn: () => Promise<T>): Promise<T> => {
-    await db.$executeRawUnsafe('ALTER TABLE "Membership" DISABLE TRIGGER "Membership_pairing_latch"');
+    await ownerSql('ALTER TABLE "Membership" DISABLE TRIGGER "Membership_pairing_latch"');
     try {
       return await fn();
     } finally {
-      await db.$executeRawUnsafe('ALTER TABLE "Membership" ENABLE TRIGGER "Membership_pairing_latch"');
+      await ownerSql('ALTER TABLE "Membership" ENABLE TRIGGER "Membership_pairing_latch"');
     }
   };
   const backfill = () => db.$executeRawUnsafe(readFileSync('prisma/migrations/20261124000003_knotwork_pairing_backfill/migration.sql', 'utf8'));

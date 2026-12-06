@@ -10,7 +10,7 @@ import pg from 'pg';
 //   2. The name change: Juniper's is private (Rowan sees none of it, Maple gets a 404); a step is refused until its
 //      documents are held, then starts; once she shares it, Rowan can read it and change nothing.
 const ORG = '/o/juniper-rowan';
-const db = new pg.Pool({ connectionString: process.env.DATABASE_URL_SYSTEM ?? process.env.DATABASE_URL, max: 1 });
+const db = new pg.Pool({ connectionString: process.env.TEST_OWNER_URL || (process.env.DATABASE_URL_SYSTEM ?? process.env.DATABASE_URL), max: 1 });
 let juniper: Page;
 let rowan: Page;
 

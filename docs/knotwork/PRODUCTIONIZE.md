@@ -104,6 +104,58 @@ Consent notes:
 - Scheduled texts go only between 9:00 and 19:59 in the wedding's time zone.
 - Texts carry no household name, and no list, wave or invite date (rule 3; the A-vs-B sweep covers every body).
 
+## The database on Neon: which URL goes where (plan PR #10, section 6)
+
+**Not verified on Neon** (spike N2 in `docs/knotwork/SPIKES.md` asks whether Neon lets the owner make a `BYPASSRLS`
+login in SQL). Verified here on Postgres 17 only, where CI's `shipped` leg runs the whole app this way.
+
+The rule (Shane's Q2): **the database owner's URL is not in the running app.** A table's owner can switch off its own
+triggers, so an app that holds the owner's URL can undo every guard. The app gets two logins that own nothing:
+
+| Login | Made by | What it is | Goes in the host's settings as |
+|---|---|---|---|
+| `app_rw` | `app-roles.ts`, as the owner | `LOGIN NOBYPASSRLS`; row-level security binds it | `DATABASE_URL` (through the pooler, the `-pooler` host) |
+| `app_sys` | `app-roles.ts`, as the owner | `LOGIN BYPASSRLS`, **owns nothing**: it crosses workspaces for the closed list of paths in `src/core/db/cross-org.ts`, and every trigger binds it | `DATABASE_URL_SYSTEM` (through the pooler) |
+| the owner (the role the Neon console made) | Neon | migrates; owns every table | **Nowhere in the host's settings.** Your password manager only |
+
+Also set `RLS_MODE=enforce`. **Do not set `DIRECT_URL` in the host's settings at all**: nothing at run time reads it
+(a test holds that), and the build does not migrate.
+
+### Once per database, from your own machine
+
+```sh
+# 1. migrate, as the owner (the direct host, not the pooler)
+ALLOW_CLOUD_DB=1 DIRECT_URL='<owner url, direct>' DATABASE_URL='<owner url, direct>' npx prisma migrate deploy
+# 2. make the two logins and their grants, as the owner
+ALLOW_CLOUD_DB=1 KNOTWORK_OWNER_URL='<owner url, direct>' \
+  KNOTWORK_APP_RW_PASSWORD='<32+ characters you chose>' KNOTWORK_APP_SYS_PASSWORD='<another 32+>' \
+  npx tsx scripts/knotwork/operator/app-roles.ts
+# 3. at any time: are the two logins still fit to run as? (changes nothing, needs no passwords)
+ALLOW_CLOUD_DB=1 KNOTWORK_OWNER_URL='<owner url, direct>' npx tsx scripts/knotwork/operator/app-roles.ts --check
+```
+
+Step 2 refuses, and says why, if either login is a superuser, can create roles or databases, owns a table,
+function, type, schema or the database, is a member of another role, may create objects, holds TRUNCATE, TRIGGER
+or REFERENCES on a table, may set a server parameter, or may write the migration history; `--check` looks for the
+same things. It is a list of the ways found so far, not a proof that there is no other. It also refuses if the host will not create `app_sys` with `BYPASSRLS` (that is spike N2 failing: the system URL
+cannot leave the owner on that host, and that decision comes back to Shane). Run step 2 again after a later
+migration; `--rotate` changes both passwords. Never make these two logins in the Neon console or with the Neon API:
+roles made there join `neon_superuser`.
+
+This replaces, for Knotwork, the SQL block and the "`DATABASE_URL_SYSTEM` = the owner" line in `README.md`'s
+"Row-level security on Neon" (that section is the template's and is not edited here).
+
+### Later migrations
+
+As step 1, from your machine, with the owner's URL from your password manager. When there is a deployment, a
+manually started workflow that holds the owner's URL as a secret of a protected environment, and does nothing
+else, is the plan's other option; it is not built. Either way it is never part of the app's build.
+
+### Locally
+
+Nothing changes: `npm run db:setup` (the template's) still writes the owner as `DATABASE_URL_SYSTEM` in
+`.env.local`, on a laptop database with synthetic data. The shipped shape is what CI's `shipped` leg runs.
+
 ## Still a stub, or not built
 
 - **No delivery status.** A message counts as sent when the provider accepts it. Bounces, complaints, carrier
