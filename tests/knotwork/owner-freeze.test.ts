@@ -262,12 +262,98 @@ describe('the review\'s findings', () => {
   });
 });
 
+// Carried unchanged from PR #22 (branch review-fix/pr-18). Its "D-265" is that branch's number; on main the fix is D-275
+// (a new migration, 20261206000000_knotwork_owner_freeze_lock), and these three tests fail against the old trigger.
+// Found by the second independent review (pre-merge, D-265), each reproduced there on a scratch database before the fix.
+// The INSERT branch used to say "this person is already an owner here, so nobody arrives" from a plain read. A plain
+// read can see a row that is being deleted, or that was deleted after this transaction's snapshot; the insert then
+// went through unjudged. The function now locks that row (FOR UPDATE) before it believes it.
+describe('the second review\'s finding: a partner row that is going, or gone, is not "already there"', () => {
+  const url = (TEST_OWNER_URL || process.env.DIRECT_URL || process.env.DATABASE_URL_SYSTEM || process.env.DATABASE_URL)!; // as the other block (main's form)
+  const opened: pg.Client[] = [];
+  const session = async () => {
+    const cl = new pg.Client({ connectionString: url });
+    await cl.connect();
+    opened.push(cl);
+    return cl;
+  };
+  afterAll(async () => {
+    for (const cl of opened) await cl.end().catch(() => {});
+  });
+  const ownerRow = `INSERT INTO "Membership" ("orgId", "userId", "role", "updatedAt") VALUES ($1, $2, 'owner', now())`;
+  const STALE = /could not serialize access due to concurrent update/;
+  /** Waits until the session with this backend pid is blocked on a lock, so the other side's COMMIT really is a race. */
+  async function blocked(pid: number) {
+    const watcher = await session(); // as the owner: a login that owns nothing (app_sys, PR #20) is not shown another session's wait
+    for (let i = 0; i < 200; i++) {
+      const r = (await watcher.query<{ w: string | null }>('SELECT wait_event_type AS w FROM pg_stat_activity WHERE pid = $1', [pid])).rows[0];
+      if (r?.w === 'Lock') return;
+      await new Promise((res) => setTimeout(res, 25));
+    }
+    throw new Error('the insert never waited on the other transaction');
+  }
+  const pidOf = async (cl: pg.Client) => (await cl.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
+
+  it('a removed partner does not come back through a snapshot older than the removal (REPEATABLE READ)', async () => {
+    const c = await makeWedding(date());
+    const stale = await session();
+    await stale.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    await stale.query('SELECT count(*) FROM "Membership"'); // the snapshot: both partners
+    await db.membership.delete({ where: { orgId_userId: { orgId: c.orgId, userId: c.b } } }); // removal is allowed, and final
+    try {
+      await expect(stale.query(ownerRow, [c.orgId, c.b])).rejects.toThrow(STALE);
+    } finally {
+      await stale.query('ROLLBACK'); // also when the assertion fails: an open transaction would hang the next test's TRUNCATE
+    }
+    expect(await owners(c.orgId)).toEqual([c.a]);
+  });
+
+  it('nor by an insert that races the removal (READ COMMITTED)', async () => {
+    const c = await makeWedding(date());
+    const [remover, racer] = [await session(), await session()];
+    const racerPid = await pidOf(racer);
+    await remover.query('BEGIN');
+    await remover.query('DELETE FROM "Membership" WHERE "orgId" = $1 AND "userId" = $2', [c.orgId, c.b]); // not yet committed
+    const refused = expect(racer.query(ownerRow, [c.orgId, c.b])).rejects.toThrow(FULL);
+    try {
+      await blocked(racerPid);
+    } finally {
+      await remover.query('COMMIT');
+    }
+    await refused;
+    expect(await owners(c.orgId)).toEqual([c.a]);
+  });
+
+  it('and a third owner does not ride in on a row deleted beside the wedding\'s creation', async () => {
+    await resetAuthTables();
+    const org = await makeOrg('freeze-race-third');
+    const a = (await addMember(org.id, 'owner', 'ash@example.test')).id;
+    const b = (await addMember(org.id, 'owner', 'birch@example.test')).id;
+    const m = (await addMember(org.id, 'owner', 'mallory@example.test')).id; // three owners, no wedding: the template's
+    const [maker, racer] = [await session(), await session()];
+    const racerPid = await pidOf(racer);
+    await maker.query('BEGIN');
+    await maker.query('DELETE FROM "Membership" WHERE "orgId" = $1 AND "userId" = $2', [org.id, m]);
+    await maker.query(`INSERT INTO "Wedding" ("id", "orgId", "title", "date", "createdById", "updatedAt") VALUES (gen_random_uuid(), $1, 'race', current_date + 300, $2, now())`, [org.id, a]); // two owners: born paired
+    const refused = expect(racer.query(ownerRow, [org.id, m])).rejects.toThrow(FULL);
+    try {
+      await blocked(racerPid);
+    } finally {
+      await maker.query('COMMIT');
+    }
+    await refused;
+    expect((await wedding(org.id)).pairedAt).not.toBeNull();
+    expect(await owners(org.id)).toEqual([a, b].sort());
+  });
+});
+
 describe('the triggers are what refuses (D-197\'s method)', () => {
-  it('with Membership_owner_freeze off, every membership attack goes through', async () => {
+  it('with Membership_owner_freeze_locked off, every membership attack goes through', async () => {
     const c = await makeWedding(date());
     const mallory = await newUser('mallory@example.test');
     const nora = await newUser('nora@example.test');
-    await sql('ALTER TABLE "Membership" DISABLE TRIGGER "Membership_owner_freeze"');
+    // D-276: the trigger on the table since 20261206000000_knotwork_owner_freeze_lock (it replaced Membership_owner_freeze).
+    await sql('ALTER TABLE "Membership" DISABLE TRIGGER "Membership_owner_freeze_locked"');
     try {
       await insertOwner(c.orgId, mallory); // a third owner
       await sql(`UPDATE "Membership" SET "role" = 'owner' WHERE "orgId" = '${c.orgId}' AND "userId" = '${c.helper}'`); // a fourth, by promotion
@@ -277,7 +363,7 @@ describe('the triggers are what refuses (D-197\'s method)', () => {
       await sql(`UPDATE "Membership" SET "orgId" = '${c.orgId}' WHERE "orgId" = '${other.id}' AND "userId" = '${olive}'`); // another workspace's owner row moved in
       await sql(`DELETE FROM "Membership" WHERE "orgId" = '${c.orgId}' AND "userId" = '${olive}'`);
     } finally {
-      await sql('ALTER TABLE "Membership" ENABLE TRIGGER "Membership_owner_freeze"');
+      await sql('ALTER TABLE "Membership" ENABLE TRIGGER "Membership_owner_freeze_locked"');
     }
     expect(await owners(c.orgId)).toEqual([c.a, c.helper, mallory, nora].sort());
   });
@@ -307,13 +393,57 @@ describe('the migration (D-196, D-209)', () => {
     expect(code.match(/CREATE FUNCTION/g)).toHaveLength(2);
     expect(code.match(/CREATE TRIGGER/g)).toHaveLength(2);
   });
-  it('both functions pin search_path with pg_temp last, and both triggers are on', async () => {
-    const fns = await db.$queryRaw<{ proname: string; proconfig: string[] | null; prosecdef: boolean }[]>`SELECT proname, proconfig, prosecdef FROM pg_proc WHERE proname IN ('knotwork_owner_freeze', 'knotwork_wedding_owner_freeze') ORDER BY 1`;
+  it('every function pins search_path with pg_temp last, and the two freeze triggers on the tables now are on', async () => {
+    // D-276: knotwork_owner_freeze() is still there, unattached; the lock migration adds knotwork_owner_freeze_locked()
+    // and moves "Membership" to the trigger "Membership_owner_freeze_locked". The old trigger is gone.
+    const fns = await db.$queryRaw<{ proname: string; proconfig: string[] | null; prosecdef: boolean }[]>`SELECT proname, proconfig, prosecdef FROM pg_proc WHERE proname IN ('knotwork_owner_freeze', 'knotwork_owner_freeze_locked', 'knotwork_wedding_owner_freeze') ORDER BY 1`;
     expect(fns).toEqual([
       { proname: 'knotwork_owner_freeze', proconfig: ['search_path=pg_catalog, public, pg_temp'], prosecdef: false },
+      { proname: 'knotwork_owner_freeze_locked', proconfig: ['search_path=pg_catalog, public, pg_temp'], prosecdef: false },
       { proname: 'knotwork_wedding_owner_freeze', proconfig: ['search_path=pg_catalog, public, pg_temp'], prosecdef: false },
     ]);
-    const triggers = await db.$queryRaw<{ tgname: string; tgenabled: string }[]>`SELECT tgname, tgenabled::text FROM pg_trigger WHERE tgname IN ('Membership_owner_freeze', 'Wedding_owner_freeze') ORDER BY 1`;
-    expect(triggers).toEqual([{ tgname: 'Membership_owner_freeze', tgenabled: 'O' }, { tgname: 'Wedding_owner_freeze', tgenabled: 'O' }]);
+    const triggers = await db.$queryRaw<{ tgname: string; tgenabled: string; fn: string }[]>`SELECT tgname, tgenabled::text, tgfoid::regproc::text AS fn FROM pg_trigger WHERE tgname IN ('Membership_owner_freeze', 'Membership_owner_freeze_locked', 'Wedding_owner_freeze') ORDER BY 1`;
+    expect(triggers).toEqual([
+      { tgname: 'Membership_owner_freeze_locked', tgenabled: 'O', fn: 'knotwork_owner_freeze_locked' },
+      { tgname: 'Wedding_owner_freeze', tgenabled: 'O', fn: 'knotwork_wedding_owner_freeze' },
+    ]);
+  });
+});
+
+// D-275 (Shane, chat 2026-12-06): the lock as a NEW migration with a NEW function and trigger, the old trigger dropped
+// there, and the applied migration and its function untouched (D-196).
+describe('the lock migration (D-275, D-196)', () => {
+  const LOCK = 'prisma/migrations/20261206000000_knotwork_owner_freeze_lock/migration.sql';
+  const strip = (s: string) => s.replace(/--[^\n]*/g, '').replace(/\s+/g, ' ').trim();
+  const body = (s: string, fn: string) => {
+    const from = s.indexOf(`CREATE FUNCTION ${fn}()`);
+    expect(from, fn).toBeGreaterThanOrEqual(0);
+    return s.slice(s.indexOf('$$', from) + 2, s.indexOf('$$;', from));
+  };
+  const old = readFileSync(MIGRATION, 'utf8');
+  const lock = readFileSync(LOCK, 'utf8');
+  const code = strip(lock);
+  it('creates one function and one trigger, drops only the old Membership trigger, and replaces no function', () => {
+    expect(code).not.toMatch(/CREATE OR REPLACE|DROP FUNCTION|ALTER FUNCTION|ALTER TABLE/);
+    expect(code.match(/CREATE FUNCTION/g)).toHaveLength(1);
+    expect(code).toContain('CREATE FUNCTION knotwork_owner_freeze_locked() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$');
+    expect(code.match(/CREATE TRIGGER/g)).toHaveLength(1);
+    expect(code).toContain('CREATE TRIGGER "Membership_owner_freeze_locked" BEFORE INSERT OR UPDATE ON "Membership" FOR EACH ROW EXECUTE FUNCTION knotwork_owner_freeze_locked();');
+    expect(code.match(/DROP /g)).toHaveLength(1);
+    expect(code).toContain('DROP TRIGGER "Membership_owner_freeze" ON "Membership";');
+    // The new trigger exists before the old one goes: stopped half way, the table has both, never neither.
+    expect(code.indexOf('CREATE TRIGGER')).toBeLessThan(code.indexOf('DROP TRIGGER'));
+  });
+  it('the app\'s login may lock a membership row: FOR UPDATE needs UPDATE as well as INSERT, or no owner could be added (D-278)', async () => {
+    const [r] = await db.$queryRaw<{ ok: boolean }[]>`SELECT has_table_privilege(current_user, '"Membership"', 'INSERT') AND has_table_privilege(current_user, '"Membership"', 'UPDATE') AS ok`;
+    expect(r!.ok).toBe(true);
+  });
+  it('the new function is the old one but for the lock: PERFORM ... FOR UPDATE; IF FOUND in place of the EXISTS read', () => {
+    const before = strip(body(old, 'knotwork_owner_freeze'));
+    const after = strip(body(lock, 'knotwork_owner_freeze_locked'));
+    const read = `IF arrives AND EXISTS (SELECT 1 FROM "Membership" m WHERE m."orgId" = NEW."orgId" AND m."userId" = NEW."userId" AND m."role" = 'owner') THEN RETURN NEW; END IF;`;
+    const locked = `IF arrives THEN PERFORM 1 FROM "Membership" m WHERE m."orgId" = NEW."orgId" AND m."userId" = NEW."userId" AND m."role" = 'owner' FOR UPDATE; IF FOUND THEN RETURN NEW; END IF; END IF;`;
+    expect(before.split(read)).toHaveLength(2);
+    expect(after).toBe(before.replace(read, locked));
   });
 });

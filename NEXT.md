@@ -1,5 +1,18 @@
 # NEXT
 
+## ▶ 2026-12-06: the owner-freeze lock as a new migration (branch `fix/owner-freeze-lock-migration`, draft PR, has a migration: Shane merges)
+Unattended scheduled run. Shane's decision is from chat on 2026-12-06 (D-275). No questions were asked. Nothing was pushed to #22, #24 or #26, nothing was merged, and no Neon, Vercel or hosting call was made. Knotwork is not deployed and holds synthetic data only. Decisions D-275 to D-278.
+
+- **Built:** migration `20261206000000_knotwork_owner_freeze_lock`. It adds `knotwork_owner_freeze_locked()`, which is `main`'s
+  function except that `PERFORM … FOR UPDATE; IF FOUND` replaces the `EXISTS` read. It adds trigger `Membership_owner_freeze_locked`,
+  then drops `Membership_owner_freeze`. The applied migration and its function are untouched (D-196).
+- **Race closed:** #22's three race tests are carried unchanged. On Postgres 16.15 against `main`'s trigger, all three fail
+  ("promise resolved INSERT instead of rejecting"); with the new trigger they pass. Two existing tests were changed only to name the new trigger (D-276), and one test was added (D-278).
+- **#26:** the failed `ci (off)` job (run 47538978803, harness timeout, D-262) was re-run once and passed. All five checks on `79a6d9b` are green.
+- **Still open:** D-number collisions between #26 (D-265 to D-272), #22 (D-265 to D-267) and #24 (D-270 to D-272): whichever merges
+  later renumbers. #22's D-267 (the pairing latch under row-level security) is still Shane's call. #22 is superseded for its migration edit, but not closed.
+- **You:** merge this PR (it has a migration). Close #22 once you agree it is replaced. Deploy the migration when the app is quiet (D-278, S8).
+
 ## ▶ NEXT ITEM: per-person database logins, step 5, "guards on" (D-217, D-258)
 State on `main` (2026-12-05): the plan (#10) and steps 2, 3, 4 and 6 (#17 to #20) are merged; the spikes passed on Neon
 (D-256); the throwaway Neon project is deleted. **Step 5 is the next build:** the trigger `ConsentRequest_proven_actor`
