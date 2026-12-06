@@ -30,6 +30,21 @@ Unattended scheduled run (Shane's stored task; no questions asked). Four fresh r
 - **You:** (1) merge the fix PR into #17, then #17. (2) Before step 5 is built, decide whether to re-run N1 to N3
   once on a Postgres 17 branch (minutes). (3) Delete the throwaway Neon project (its password was pasted into a chat).
 
+## ▶ 2026-12-04 (latest): second pre-merge review of PR #19, verdict PASS (branch `review-fix/pr-19`, draft PR into `per-person-db/step-4-schema-enrolment`, not merged)
+Unattended scheduled run (Shane's stored task; no questions asked). Four fresh review agents, one per PR, each given only the diff, the PR text, the plan (PR #10) and Shane's standing decisions. Nothing was pushed to a reviewed branch, nothing merged, no Neon, Vercel or hosting call. Knotwork is not deployed and holds synthetic data only. Decisions D-268, D-269.
+
+- **Verdict: PASS, 0 must-fix.** With every migration applied to a scratch Postgres 16, the reviewer could not get
+  past `knotwork_sign`, the private schema, the grants or the relay guard as an app-shaped, partner-shaped or
+  provisioner login, and found no third trust bug in the operator scripts.
+- **Fixed here (D-268):** one assertion in `partner-logins-db.test.ts` (a public demo password never reaches a login
+  not marked demo) would stop running once #18's freeze is merged; an unconditional one is added. Nothing removed.
+- **Open, yours (D-269):** with #19 and #20 both merged, #20's `shipped` leg needs
+  `KNOTWORK_PROVISIONER_URL` (one line; D-248 (v)); the Signing page calls a deployment local from the database URL
+  alone; tests leave `knotwork_provisioner` with a public password on a shared laptop server; the digest is
+  sensitive to jsonb number scale (an input to step 5).
+- **Gate:** in the fix PR's body, per command.
+- **You:** (1) merge the fix PR into #19, then #19 (a migration: yours). (2) When #20 follows, add the one line.
+
 ## ▶ 2026-12-04 (latest): second pre-merge review of PR #20, verdict FAIL, 2 must-fix fixed (branch `review-fix/pr-20`, draft PR into `per-person-db/step-6-owner-url-out`, not merged)
 Unattended scheduled run (Shane's stored task; no questions asked). Four fresh review agents, one per PR, each given only the diff, the PR text, the plan (PR #10) and Shane's standing decisions. Nothing was pushed to a reviewed branch, nothing merged, no Neon, Vercel or hosting call. Knotwork is not deployed and holds synthetic data only. Decisions D-270 to D-272.
 
