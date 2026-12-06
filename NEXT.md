@@ -1,5 +1,20 @@
 # NEXT
 
+## ▶ NEXT ITEM: per-person database logins, step 5, "guards on" (D-217, D-258)
+State on `main` (2026-12-05): the plan (#10) and steps 2, 3, 4 and 6 (#17 to #20) are merged; the spikes passed on Neon
+(D-256); the throwaway Neon project is deleted. **Step 5 is the next build:** the trigger `ConsentRequest_proven_actor`
+and prepare, sign, commit on every designated action; it closes finding 1 of D-172. Inputs from the spikes (D-258):
+- `connect-src` allows Neon's **shared regional** `https://api.<region>.aws.neon.tech` host (not the project endpoint;
+  `access-control-allow-origin: *`), so the content security policy cannot stop a page script reaching another Neon
+  database there: say so in the step's review.
+- A wrong password is HTTP 400 with Postgres's message and **no SQLSTATE** (D-257): recognise it by that, not `28P01`.
+- No retry for `CONNECTION LIMIT`: concurrent requests queue on one connection (N4.4). Warm signature ~48 ms; cold ~1 s.
+- The shipped CI leg runs as `app_rw`/`app_sys` with no owner URL: a test needing the owner uses `tests/helpers/owner.ts`;
+  a seed that makes logins needs `KNOTWORK_PROVISIONER_URL` (D-263, D-264).
+Still owed, not blocking: N2 second half (the suite on a Neon branch with `app_sys`; commands in #20); the P1 device
+rows before a real couple enrols (D-259); ask saas-foundation for a configurable harness limit (D-262) and the
+after-sign-in hook (DUX-2, D-201). Open PRs #21 to #24 came from another run and were not touched here.
+
 ## ▶ 2026-12-04 (latest): second pre-merge review of PR #20, verdict FAIL, 2 must-fix fixed (branch `review-fix/pr-20`, draft PR into `per-person-db/step-6-owner-url-out`, not merged)
 Unattended scheduled run (Shane's stored task; no questions asked). Four fresh review agents, one per PR, each given only the diff, the PR text, the plan (PR #10) and Shane's standing decisions. Nothing was pushed to a reviewed branch, nothing merged, no Neon, Vercel or hosting call. Knotwork is not deployed and holds synthetic data only. Decisions D-270 to D-272.
 
@@ -16,6 +31,151 @@ Unattended scheduled run (Shane's stored task; no questions asked). Four fresh r
 - **You:** (1) merge the fix PR into #20, then #20 last. (2) Add `ci (shipped)` to required checks if you use them.
   **Merge order (yours; every one touches the database change):** #17 → #18 → #19 → #20, each after its own `review-fix/pr-<n>` PR is merged into it. Git conflicts across the four are in `NEXT.md` and `docs/knotwork/decisions.md` only (checked by merging all four onto `main` at `5344cad` in a scratch tree): keep both sides.
 
+## ▶ 2026-12-04 (latest): the spikes ran on Neon (Shane, by hand); step 5 can be built
+Shane ran N1 to N4 and P1 on a throwaway Neon project (Postgres 18.7) and pasted the output; results in `SPIKES.md`,
+"Record"; decisions D-256 to D-262. PRs #15 (`5344cad`), #16 (`51506c1`) and #10 (`762adec`) were merged; #17 to #20 follow in order at Shane's instruction.
+
+- **N1 28/28, N2 14/14, N3 pass (Chrome and Safari), N4 warm measured, P1 pass on this Mac (Chrome, Safari).**
+  N3.15 is a real refusal scored as `error` (HTTP 400, no SQLSTATE): not a stop (D-257).
+- **#18, #19, #20:** nothing changes. #19 keeps `knotwork_provisioner`; #20's `app_sys` holds on Neon.
+- **Step 5 is next, after #17 to #20 merge (D-258)**, with: `connect-src` for the shared `api.<region>.aws.neon.tech`
+  host, wrong password = HTTP 400, no retry for the connection limit.
+- **N4 cold:** 926 ms for the first query after suspension, then about 44 ms.
+- **Owed:** N2 second half (#20's commands); the P1 device rows before a real couple enrols (D-259);
+  delete the throwaway Neon project when done (its password was pasted into a chat). The real project is Postgres 17 (D-260).
+- **Merge order (Shane merges):** #10 (the plan), #17, #18, #19, #20; `decisions.md` and `NEXT.md` conflicts: keep both.
+
+## ▶ 2026-12-03 (latest): per-person database logins, step 2: the spike scripts (branch `per-person-db/step-2-spikes`, draft PR, not merged, not deployed)
+Unattended run on Shane's instruction (chat, 2026-12-03 9:30 AM CT; re-queued about 10:10 PM CT). No questions asked.
+Cut from `main` at `6751ab6`. PRs #10, #15 and #16 were not touched. Decisions D-215 to D-219 and D-255. The plan is PR #10's
+`docs/knotwork/PER-PERSON-DB-ROLES-PLAN.md`; this is its section 7, step 2, as code only. Steps 3, 4 and 6 are
+separate draft PRs from the same run; step 5 ("guards on") is **not built** (D-217: it depends on spike N3).
+
+- **Plan step 1 (enforce leg green): already done, nothing changed.** `main` at `6751ab6` has four successful check
+  runs: `ci (off)`, `ci (enforce)`, `modules-removed`, `oracles` (read from the GitHub API at run time).
+- **Built:** `scripts/knotwork/spikes/` (no app code, no migration, no dependency): `n1-createrole.mjs` (28 checks),
+  `n2-bypassrls.mjs` (14), `n3-browser/` (a page, the shared checks and a 127.0.0.1-only server; `--direct` runs the
+  SQL without a browser), `n4-connections.mjs` (measures; `--cold`, `--direct`), `p1-prf/` (a passkey PRF page and
+  its server). `docs/knotwork/SPIKES.md`: what to run, what pass and fail mean, and what the build does on each
+  outcome (N1: the owner runs the operator scripts; N2: no stated fallback, back to Shane; **N3: stop**).
+- **Independent review (D-255):** 3 must-fix, all fixed: N3's terminal total ignored the page's results; "refused"
+  counted any error, so a blocked request passed; N1.14 could really change the owner's password (now rolled back).
+- **Run here, local Postgres 17.12 only, NOT Neon:** N1 28/28, N2 14/14, N3 `--direct` 12/12, N4 `--direct` (third
+  connection refused at `CONNECTION LIMIT 2`); the P1 page in Chromium with a virtual authenticator (PRF on: same
+  fingerprint three times, unwrap passes; PRF off: refused). Table in `SPIKES.md`, "Local results".
+- **Not verified:** anything on Neon (no account, API or network call was made); the browser-to-Neon route itself;
+  CORS; timings; PRF on any real device, browser or password manager; that `@neondatabase/serverless@1.2.2` behaves
+  in a real browser as its `index.mjs` reads (the page loaded it in headless Chromium and its request to a local
+  host failed, as it must).
+- **Gate and CI:** in the PR body, per check.
+- **You:** (1) create a Neon project and a `spikes` branch and run `SPIKES.md` top to bottom: N1, N2, N3, then N4
+  and P1; fill in its record table. (2) If **N3 fails, stop** and bring the design back (your answer 6). (3) If it
+  passes, say so and step 5 is the next build. This PR has no migration but it is part of the database work, so it
+  waits for you like the others.
+## ▶ 2026-12-02 (latest): post-merge review of #12 (fix PR #15) and the pre-live portfolio pack (this branch, draft; PR #15 merged 2026-12-04 as `5344cad` by Shane; not deployed)
+An unattended scheduled run (9:31 PM CT) on Shane's request in chat on 2026-12-01: (A) an independent post-merge review of
+PR #12, with fixes, then (B) the portfolio pack. Both branches were cut from `main` at `6751ab6`. PR #10, PR #11 and their
+branches, `design/dux` and `main` were not touched. Decisions: part A D-210 to D-212 (on PR #15), part B D-213 and D-214
+(here). Both add rows at the same place in `decisions.md`, so whichever merges second needs a trivial merge there.
+
+- **Review verdict (part A):** no must-fix, 5 should-fix, 6 nits. The full review is the comment on #12, posted
+  2026-12-02. Fixes are in **PR #15**, merged by Shane on 2026-12-04 (`5344cad`), "Knotwork: fixes from the post-merge review of #12" (no migration):
+  - no "Move the date" tab after the day;
+  - "1 task done";
+  - greeting tests that can catch "Dear The …" again;
+  - under reduce-motion, a fresh upload waits for the 20 s change;
+  - the settings list inside `<main>`;
+  - the decision card takes focus.
+
+  Left for Shane: "1 kids" in the brief (D-211) and the nits (D-212).
+- **Pack (part B, docs only):**
+  - `docs/DEMO.md`: 17 stops, each with a route, a seeded user and a Playwright test;
+  - `docs/BRIEF.md`;
+  - `docs/LINKEDIN_DRAFTS.md`: two drafts on D-12 and D-33, drafted and unposted;
+  - `docs/COST.md`: measured figures only, plus caps labelled as limits;
+  - `docs/RELEASE_NOTES.md`: every entry not deployed, every PR and commit checked with `gh api` and `git`.
+- **Claims checked:** one fresh agent checked roughly 240 claims across the five docs against the code, tests,
+  decisions, git and GitHub.
+  - 6 were wrong, and all six were fixed: CI history on `main`, the threshold's direction (a draft and the brief), the
+    classifier's default, and the CI wording in DEMO.
+  - 2 were unverifiable, and both were reworded: the source of the 245-couple figure, and a user-behaviour line in a
+    draft.
+  - 9 nits were fixed.
+- **Not verified:**
+  - no DEMO stop has been clicked through by Shane;
+  - real phones and screen readers;
+  - Neon's role figure was not re-checked;
+  - the format references (countersign, truckroll) could not be read from this session (D-213).
+- **Found on the way (D-214):** the template's action harness timed out at its 180 s on `main` (`6751ab6`, first
+  `ci (off)` attempt; green on re-run). It did the same on PR #15's first CI run (`ci (enforce)`). No gate was changed.
+- **Gate (sandbox, PR #15):**
+  - passed: lint 0, typecheck clean, build OK, Playwright 58 passed, pytest 132 passed;
+  - vitest: 1596 passed / 66 skipped / 2 failed, both in the harness file, which timed out at 180 s.
+  - The PR bodies have the commands and the CI results.
+- **You:**
+  1. #15 went green after one re-run and is merged. Decide D-214: patch the 180 s
+     limit here or upstream.
+  2. Read the review comment on #12, and decide D-211 and D-212.
+  3. Click through `docs/DEMO.md`.
+  4. Read `docs/BRIEF.md`.
+  5. Edit the two LinkedIn drafts. Fill or cut the bracketed lines.
+## ▶ 2026-12-03 (latest): per-person database logins, step 3: the owner set is frozen at two (branch `per-person-db/step-3-owner-freeze`, draft PR, not merged, not deployed)
+Unattended run on Shane's instruction (chat, 2026-12-03 9:30 AM CT; re-queued about 10:10 PM CT). No questions asked.
+Cut from `main` at `6751ab6`. PRs #10, #15 and #16 were not touched. Decisions D-220 to D-224. Plan: PR #10, section 3 "The owner set" and section 7 step 3. It depends on nothing else in the plan.
+
+- **One new migration, `20261203000000_knotwork_owner_freeze`** (no applied migration edited, no old function
+  replaced; two new triggers; no app code, no schema line). Once a wedding is paired nobody else becomes a partner:
+  not by a new membership, not by promotion, not by re-pointing an owner row; a wedding has at most two owners; a
+  wedding cannot be created over more than two. Removing or demoting a partner still works, and is final.
+- **What it changes for a person:** in a paired wedding, promoting someone to owner on the template's members page,
+  or accepting an owner invite, now ends in the app's generic error page (D-221: the template has no hook that runs
+  before the write). Replacing a partner is an operator act, with no script yet (D-220).
+- **Not closed by this step:** swapping the one partner of a never-paired wedding by raw SQL (D-222; the plan closes
+  it in step 5). Finding 1 of D-172 is still open as D-190 left it.
+- **Independent review (D-224):** 2 must-fix, both fixed with tests: a `REPEATABLE READ` transaction with an old
+  snapshot got a third owner in (both functions now write the `Org` row, so a stale snapshot fails); and under RLS
+  a partner's row could be moved out of a paired workspace (new rule: an owner row's `orgId` never changes).
+- **Tests:** `tests/knotwork/owner-freeze.test.ts` (21). With a trigger off, the attacks its off-test covers go
+  through. No existing test changed. Nothing deleted, skipped or weakened.
+- **Gate and CI:** in the PR body, per check.
+- **You:** (1) run the spikes first (`docs/knotwork/SPIKES.md`, on the step-2 PR). (2) Review and merge this PR
+  yourself (it adds a migration, so the merge loop will not). (3) Decide whether the generic error on the members
+  page is acceptable until the template has a before-grant hook.
+## ▶ 2026-12-03 (latest): per-person database logins, step 4: schema and enrolment, not yet required (branch `per-person-db/step-4-schema-enrolment`, draft PR, not merged, not deployed)
+Unattended run on Shane's instruction (chat, 2026-12-03 9:30 AM CT; re-queued about 10:10 PM CT). No questions asked.
+Cut from `main` at `6751ab6`. PRs #10, #15 and #16 were not touched. Decisions D-225 to D-242. Plan: PR #10, section 3 and section 7 step 4. **Nothing is refused that was allowed before: no trigger
+was added and the consent module is untouched. Finding 1 of D-172 is still open exactly as D-190 left it.**
+
+- **Migration `20261203000010_knotwork_partner_logins`** (new file; nothing replaced, dropped or altered): the Prisma
+  tables `PartnerCredential` and `PartnerEnrolment` (ciphertext only; per person, named in `GLOBAL_MODELS`, D-235);
+  the schema `knotwork_private` (`partner_role`, `consent_signature`; no grants to the app's logins); the group
+  `knotwork_partner` (created only if absent); `knotwork_sign(action, org_id, request_id, digest)` (definer, reads
+  `session_user`, D-233); `knotwork_request_digest` (D-234).
+- **The Signing page** (`/o/<slug>/wedding/signing`, partners only, linked from Approvals): create a signing passkey,
+  add a device, remove one, and "Check that this device can sign". One passkey prompt per button press. No PRF value:
+  refused, nothing saved (answer 2). The server receives ciphertext only.
+- **The operator's scripts** (`scripts/knotwork/operator/`): `keygen.ts`, `roles.ts`, `enrol.ts` (the fingerprint
+  covers the person, the workspace and the password; warns from 400 roles, refuses at 490), `reset.ts` (names the
+  login first, then needs `--confirm`), `sweep.ts`. Runbook: `PRODUCTIONIZE.md`.
+- **Independent review (D-242):** 2 must-fix, both fixed with tests. Both were the operator's scripts trusting rows
+  the app's login can write: a public demo password could reach a real person's login in a real workspace, and an
+  address or email swap could get a login enrolled for another workspace. The database side held.
+- **The localhost-only relay** (answer 3): exists only when the database host is literally `localhost` or `127.0.0.1`
+  and `VERCEL` and `VERCEL_ENV` are unset; a 404 everywhere else, with the request body never read.
+- **Demo logins** (Q7): four, with public passwords, made by `seed:couple`, each good for its own demo workspace only.
+- **Enrolment is closed off localhost until you publish an operator key** (D-236): `OPERATOR_PUBLIC_KEY` is `null`.
+- **Not built (D-232, D-217):** the browser's connection to Neon, the trigger, prepare-sign-commit on the designated
+  actions. All wait for spike N3.
+- **Tests:** `signing-pure` (37), `partner-logins-db` (34), `signing-db` (11), `structure` (+5), `e2e/signing.spec.ts`
+  (4, Chromium with a virtual authenticator). Existing tests changed only where a list exists to make an addition a
+  decision (D-240). Nothing deleted, skipped or weakened.
+- **Not verified:** anything on Neon; PRF on any real authenticator, browser or password manager (Safari and iOS
+  above all); that `prisma migrate diff` ignores the schema `knotwork_private` and tolerates a role-creating migration
+  (CI's "Migrations match the schema" step is the proof; see the PR for its result); how Neon counts roles.
+- **Gate and CI:** in the PR body, per check.
+- **You:** (1) run the spikes (`docs/knotwork/SPIKES.md`, on the step-2 PR). (2) Review and merge this PR yourself (it
+  adds a migration). (3) When you want enrolment open: `keygen.ts`, commit the public key (`PRODUCTIONIZE.md`).
+  (4) If N3 passes, step 5 is the next build; if it fails, bring the design back.
 ## ▶ 2026-12-03 (latest): per-person database logins, step 6: the owner URL out of the running app (branch `per-person-db/step-6-owner-url-out`, draft PR, not merged, not deployed)
 Unattended run on Shane's instruction (chat, 2026-12-03 9:30 AM CT; re-queued about 10:10 PM CT). No questions asked.
 Cut from `main` at `6751ab6`. PRs #10, #15 and #16 were not touched. Decisions D-245 to D-250. Plan: PR #10, section 6 and section 7 step 6. Independent of steps 3 and 4. **No migration, no app

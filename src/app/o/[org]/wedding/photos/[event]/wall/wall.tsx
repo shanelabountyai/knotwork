@@ -46,8 +46,10 @@ export function Wall({ title, eventName, feedUrl, backUrl, initial, qr }: { titl
         const gone = shown.current.length > 0 && !ids.includes(shown.current[shown.current.length - 1]!);
         feedRef.current = next;
         setFeed(next);
-        // Something new goes up at once, and a photo that was taken down comes off at once.
-        if (gone || (fresh && !pausedRef.current)) advance();
+        // A photo that was taken down comes off at once. Something new goes up at once, except under "reduce motion",
+        // where it waits for the next 20 s change (it is next in line: nextOnWall shows an unseen photo first), so steady
+        // uploads cannot change the picture at the poll's pace (DUX-7; post-merge review, D-210).
+        if (gone || (fresh && !pausedRef.current && !calm)) advance();
       } catch {
         // the network blinked: keep showing what we have and ask again next time
       }
@@ -60,7 +62,7 @@ export function Wall({ title, eventName, feedUrl, backUrl, initial, qr }: { titl
       clearInterval(polling);
       clearInterval(sliding);
     };
-  }, [advance, feedUrl, slideMs]);
+  }, [advance, feedUrl, slideMs, calm]);
 
   const photo = feed.find((p) => p.id === current) ?? null;
   return (

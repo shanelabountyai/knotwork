@@ -11,6 +11,7 @@ import { lifeDashboard } from '@/lib/knotwork/lifeadmin/store';
 import { documentsView, overviewView } from '@/lib/knotwork/secrecy/views';
 import { Keys, KeysLegend, Status } from '@/app/ui/kw';
 import { usd } from '@/lib/knotwork/money';
+import { counted } from '@/lib/knotwork/words';
 import { createWedding } from './wedding/actions';
 import { proposeMode } from './wedding/life/actions';
 import { LifeHome } from './wedding/life/home';
@@ -101,7 +102,7 @@ export default async function OrgHome({ params }: { params: Promise<{ org: strin
             </section>
           )}
           <ul aria-label="At a glance" className="kw-tiles">
-            {past ? <li><Link href={`/o/${ctx.slug}/wedding/schedule`}>{o!.done} tasks done</Link>, {o!.open} still open</li> : <li><Link href={`/o/${ctx.slug}/wedding/schedule`}>{o!.open} open tasks</Link>: {late} late, {impossible} that can&apos;t fit before the day{(late > 0 || impossible > 0) && <span className="kw-row">{late > 0 && <Status k="late">late</Status>}{impossible > 0 && <Status k="late">can&apos;t fit before the day</Status>}</span>}</li>}
+            {past ? <li><Link href={`/o/${ctx.slug}/wedding/schedule`}>{counted(o!.done, 'task', 'tasks')} done</Link>, {o!.open} still open</li> : <li><Link href={`/o/${ctx.slug}/wedding/schedule`}>{o!.open} open tasks</Link>: {late} late, {impossible} that can&apos;t fit before the day{(late > 0 || impossible > 0) && <span className="kw-row">{late > 0 && <Status k="late">late</Status>}{impossible > 0 && <Status k="late">can&apos;t fit before the day</Status>}</span>}</li>}
             {partner && <li><Link href={`/o/${ctx.slug}/wedding/approvals`}>{waiting} waiting for your approval</Link>{waiting > 0 && <><br /><Keys state="theirs" partner={otherName} short /></>}</li>}
             {allows(v.who, 'vendors.view') && <li><Link href={`/o/${ctx.slug}/wedding/flags`}>{flags.length} vendors need re-confirmation</Link>{flags.length > 0 && <span className="kw-row"><Status k="wait">needs re-confirmation</Status></span>}</li>}
             {guests && guests.rows.length > 0 && <li><Link href={`/o/${ctx.slug}/wedding/guests`}>{guests.count.attending} guests attending</Link>, {guests.count.pending} not answered; {guests.cap.held} of {guests.plan.cap} seats held</li>}
