@@ -18,7 +18,9 @@
 --
 --   5. An owner row's "orgId" never changes at all, wedding or not (found by this change's review): a row moved
 --      between workspaces writes two of them, and under row-level security the function can be shown only one. It
---      needs no lookup, so nothing can blind it; and it is the one way a second owner could arrive without the latch.
+--      needs no lookup, so nothing can blind it. (An earlier version of this comment called a moved row "the one way
+--      a second owner could arrive without the latch". It is not the only one: Membership_pairing_latch itself, an
+--      older trigger this migration does not touch, can be blinded under row-level security. Recorded as open, D-267.)
 --
 -- Both functions WRITE the "Org" row (set "updatedAt" to itself), not only lock it as Membership_pairing_latch does:
 -- two arrivals at once, or an arrival while the wedding is being created, are judged one after the other at READ
@@ -53,9 +55,17 @@ BEGIN
   ELSE
     arrives := NEW."role" = 'owner';
     -- An insert of a row that is already there as an owner (an upsert) is nobody arriving: the insert itself will
-    -- conflict, and its DO UPDATE, if any, is judged as an update.
-    IF arrives AND EXISTS (SELECT 1 FROM "Membership" m WHERE m."orgId" = NEW."orgId" AND m."userId" = NEW."userId" AND m."role" = 'owner') THEN
-      RETURN NEW;
+    -- conflict, and its DO UPDATE, if any, is judged as an update. The row is LOCKED, not just read (the second
+    -- review's finding, D-265): a plain read also sees a row that another transaction is deleting, or deleted after
+    -- this one's snapshot, and the insert then went through unjudged (a removed partner came back; a third owner rode
+    -- in beside a wedding being created). FOR UPDATE waits for the other transaction and then looks again; from a
+    -- stale REPEATABLE READ or SERIALIZABLE snapshot it is a serialization failure. If the row is gone, the person is
+    -- arriving and is judged below like anyone else.
+    IF arrives THEN
+      PERFORM 1 FROM "Membership" m WHERE m."orgId" = NEW."orgId" AND m."userId" = NEW."userId" AND m."role" = 'owner' FOR UPDATE;
+      IF FOUND THEN
+        RETURN NEW;
+      END IF;
     END IF;
   END IF;
   IF NOT arrives THEN

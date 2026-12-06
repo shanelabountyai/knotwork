@@ -128,11 +128,11 @@ describe('a wedding that has never been paired', () => {
   it('a third owner before pairing is refused (two owners and no latch only exist if the latch was off)', async () => {
     const s = await solo();
     const b = await newUser('rowan@example.test');
-    await sql('ALTER TABLE "Membership" DISABLE TRIGGER "Membership_pairing_latch"');
+    await ownerSql('ALTER TABLE "Membership" DISABLE TRIGGER "Membership_pairing_latch"');
     try {
       await insertOwner(s.orgId, b);
     } finally {
-      await sql('ALTER TABLE "Membership" ENABLE TRIGGER "Membership_pairing_latch"');
+      await ownerSql('ALTER TABLE "Membership" ENABLE TRIGGER "Membership_pairing_latch"');
     }
     expect((await wedding(s.orgId)).pairedAt).toBeNull();
     await expect(insertOwner(s.orgId, await newUser('mallory@example.test'))).rejects.toThrow(TWO);
@@ -262,12 +262,95 @@ describe('the review\'s findings', () => {
   });
 });
 
+// Found by the second independent review (pre-merge, D-265), each reproduced there on a scratch database before the fix.
+// The INSERT branch used to say "this person is already an owner here, so nobody arrives" from a plain read. A plain
+// read can see a row that is being deleted, or that was deleted after this transaction's snapshot; the insert then
+// went through unjudged. The function now locks that row (FOR UPDATE) before it believes it.
+describe('the second review\'s finding: a partner row that is going, or gone, is not "already there"', () => {
+  const url = (TEST_OWNER_URL || process.env.DIRECT_URL || process.env.DATABASE_URL_SYSTEM || process.env.DATABASE_URL)!; // as the other block (main's form)
+  const opened: pg.Client[] = [];
+  const session = async () => {
+    const cl = new pg.Client({ connectionString: url });
+    await cl.connect();
+    opened.push(cl);
+    return cl;
+  };
+  afterAll(async () => {
+    for (const cl of opened) await cl.end().catch(() => {});
+  });
+  const ownerRow = `INSERT INTO "Membership" ("orgId", "userId", "role", "updatedAt") VALUES ($1, $2, 'owner', now())`;
+  const STALE = /could not serialize access due to concurrent update/;
+  /** Waits until the session with this backend pid is blocked on a lock, so the other side's COMMIT really is a race. */
+  async function blocked(pid: number) {
+    const watcher = await session(); // as the owner: a login that owns nothing (app_sys, PR #20) is not shown another session's wait
+    for (let i = 0; i < 200; i++) {
+      const r = (await watcher.query<{ w: string | null }>('SELECT wait_event_type AS w FROM pg_stat_activity WHERE pid = $1', [pid])).rows[0];
+      if (r?.w === 'Lock') return;
+      await new Promise((res) => setTimeout(res, 25));
+    }
+    throw new Error('the insert never waited on the other transaction');
+  }
+  const pidOf = async (cl: pg.Client) => (await cl.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
+
+  it('a removed partner does not come back through a snapshot older than the removal (REPEATABLE READ)', async () => {
+    const c = await makeWedding(date());
+    const stale = await session();
+    await stale.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    await stale.query('SELECT count(*) FROM "Membership"'); // the snapshot: both partners
+    await db.membership.delete({ where: { orgId_userId: { orgId: c.orgId, userId: c.b } } }); // removal is allowed, and final
+    try {
+      await expect(stale.query(ownerRow, [c.orgId, c.b])).rejects.toThrow(STALE);
+    } finally {
+      await stale.query('ROLLBACK'); // also when the assertion fails: an open transaction would hang the next test's TRUNCATE
+    }
+    expect(await owners(c.orgId)).toEqual([c.a]);
+  });
+
+  it('nor by an insert that races the removal (READ COMMITTED)', async () => {
+    const c = await makeWedding(date());
+    const [remover, racer] = [await session(), await session()];
+    const racerPid = await pidOf(racer);
+    await remover.query('BEGIN');
+    await remover.query('DELETE FROM "Membership" WHERE "orgId" = $1 AND "userId" = $2', [c.orgId, c.b]); // not yet committed
+    const refused = expect(racer.query(ownerRow, [c.orgId, c.b])).rejects.toThrow(FULL);
+    try {
+      await blocked(racerPid);
+    } finally {
+      await remover.query('COMMIT');
+    }
+    await refused;
+    expect(await owners(c.orgId)).toEqual([c.a]);
+  });
+
+  it('and a third owner does not ride in on a row deleted beside the wedding\'s creation', async () => {
+    await resetAuthTables();
+    const org = await makeOrg('freeze-race-third');
+    const a = (await addMember(org.id, 'owner', 'ash@example.test')).id;
+    const b = (await addMember(org.id, 'owner', 'birch@example.test')).id;
+    const m = (await addMember(org.id, 'owner', 'mallory@example.test')).id; // three owners, no wedding: the template's
+    const [maker, racer] = [await session(), await session()];
+    const racerPid = await pidOf(racer);
+    await maker.query('BEGIN');
+    await maker.query('DELETE FROM "Membership" WHERE "orgId" = $1 AND "userId" = $2', [org.id, m]);
+    await maker.query(`INSERT INTO "Wedding" ("id", "orgId", "title", "date", "createdById", "updatedAt") VALUES (gen_random_uuid(), $1, 'race', current_date + 300, $2, now())`, [org.id, a]); // two owners: born paired
+    const refused = expect(racer.query(ownerRow, [org.id, m])).rejects.toThrow(FULL);
+    try {
+      await blocked(racerPid);
+    } finally {
+      await maker.query('COMMIT');
+    }
+    await refused;
+    expect((await wedding(org.id)).pairedAt).not.toBeNull();
+    expect(await owners(org.id)).toEqual([a, b].sort());
+  });
+});
+
 describe('the triggers are what refuses (D-197\'s method)', () => {
   it('with Membership_owner_freeze off, every membership attack goes through', async () => {
     const c = await makeWedding(date());
     const mallory = await newUser('mallory@example.test');
     const nora = await newUser('nora@example.test');
-    await sql('ALTER TABLE "Membership" DISABLE TRIGGER "Membership_owner_freeze"');
+    await ownerSql('ALTER TABLE "Membership" DISABLE TRIGGER "Membership_owner_freeze"');
     try {
       await insertOwner(c.orgId, mallory); // a third owner
       await sql(`UPDATE "Membership" SET "role" = 'owner' WHERE "orgId" = '${c.orgId}' AND "userId" = '${c.helper}'`); // a fourth, by promotion
@@ -277,7 +360,7 @@ describe('the triggers are what refuses (D-197\'s method)', () => {
       await sql(`UPDATE "Membership" SET "orgId" = '${c.orgId}' WHERE "orgId" = '${other.id}' AND "userId" = '${olive}'`); // another workspace's owner row moved in
       await sql(`DELETE FROM "Membership" WHERE "orgId" = '${c.orgId}' AND "userId" = '${olive}'`);
     } finally {
-      await sql('ALTER TABLE "Membership" ENABLE TRIGGER "Membership_owner_freeze"');
+      await ownerSql('ALTER TABLE "Membership" ENABLE TRIGGER "Membership_owner_freeze"');
     }
     expect(await owners(c.orgId)).toEqual([c.a, c.helper, mallory, nora].sort());
   });
@@ -289,11 +372,11 @@ describe('the triggers are what refuses (D-197\'s method)', () => {
     await addMember(org.id, 'owner', 'birch@example.test');
     await addMember(org.id, 'owner', 'cedar@example.test');
     await as(first);
-    await sql('ALTER TABLE "Wedding" DISABLE TRIGGER "Wedding_owner_freeze"');
+    await ownerSql('ALTER TABLE "Wedding" DISABLE TRIGGER "Wedding_owner_freeze"');
     try {
       await ok(createWedding(org.slug, { title: 'Three', date: date(), timeZone: '' }));
     } finally {
-      await sql('ALTER TABLE "Wedding" ENABLE TRIGGER "Wedding_owner_freeze"');
+      await ownerSql('ALTER TABLE "Wedding" ENABLE TRIGGER "Wedding_owner_freeze"');
     }
     expect(await owners(org.id)).toHaveLength(3);
   });

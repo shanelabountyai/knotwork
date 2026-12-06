@@ -44,6 +44,23 @@ Unattended scheduled run (Shane's stored task; no questions asked). Four fresh r
   sensitive to jsonb number scale (an input to step 5).
 - **Gate:** in the fix PR's body, per command.
 - **You:** (1) merge the fix PR into #19, then #19 (a migration: yours). (2) When #20 follows, add the one line.
+
+## ▶ 2026-12-04 (latest): second pre-merge review of PR #18, verdict FAIL, 1 must-fix fixed (branch `review-fix/pr-18`, draft PR into `per-person-db/step-3-owner-freeze`, not merged)
+Unattended scheduled run (Shane's stored task; no questions asked). Four fresh review agents, one per PR, each given only the diff, the PR text, the plan (PR #10) and Shane's standing decisions. Nothing was pushed to a reviewed branch, nothing merged, no Neon, Vercel or hosting call. Knotwork is not deployed and holds synthetic data only. Decisions D-265 to D-267.
+
+- **Must-fix (D-265), fixed with three tests that fail without it:** the freeze's "this person is already an owner
+  here" shortcut trusted a plain read, so an owner row that was being deleted, or was deleted after the transaction's
+  snapshot, let an insert through unjudged: a removed partner came back, and a third owner got into a wedding created
+  in the same transaction as the delete. The function now locks that row (`FOR UPDATE`). **The migration file itself
+  is edited** (`20261203000000_knotwork_owner_freeze`): it is unmerged and applied nowhere.
+- **Also fixed here (D-266):** this file's owner-only statements use `TEST_OWNER_URL` first, so the test does not
+  fail on #20's `shipped` CI leg once both are merged. No assertion changed.
+- **Open, yours (D-267):** the older pairing latch (`Membership_pairing_latch`, on `main`) can be blinded under
+  row-level security, leaving two owners and `pairedAt` NULL; rules 2 and 3 then never engage for that wedding.
+  Reproduced here. Recommended: a small migration of its own after this merges. Nothing built for it.
+- **Tests:** `owner-freeze.test.ts` 21 → 24. Nothing deleted, skipped or weakened.
+- **Gate:** in the fix PR's body, per command.
+- **You:** (1) merge the fix PR into #18, then #18 (a migration: yours). (2) Decide D-267.
   **Merge order (yours; every one touches the database change):** #17 → #18 → #19 → #20, each after its own `review-fix/pr-<n>` PR is merged into it. Git conflicts across the four are in `NEXT.md` and `docs/knotwork/decisions.md` only (checked by merging all four onto `main` at `5344cad` in a scratch tree): keep both sides.
 
 ## ▶ 2026-12-04 (latest): the spikes ran on Neon (Shane, by hand); step 5 can be built
