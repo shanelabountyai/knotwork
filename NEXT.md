@@ -15,6 +15,21 @@ Still owed, not blocking: N2 second half (the suite on a Neon branch with `app_s
 rows before a real couple enrols (D-259); ask saas-foundation for a configurable harness limit (D-262) and the
 after-sign-in hook (DUX-2, D-201). Open PRs #21 to #24 came from another run and were not touched here.
 
+## ▶ 2026-12-04 (latest): second pre-merge review of PR #17, verdict PASS (branch `review-fix/pr-17`, draft PR into `per-person-db/step-2-spikes`, not merged)
+Unattended scheduled run (Shane's stored task; no questions asked). Four fresh review agents, one per PR, each given only the diff, the PR text, the plan (PR #10) and Shane's standing decisions. Nothing was pushed to a reviewed branch, nothing merged, no Neon, Vercel or hosting call. Knotwork is not deployed and holds synthetic data only. Decisions D-273, D-274.
+
+- **Verdict: PASS, 0 must-fix.** The spike scripts touch `kwspike…` objects only; D-255's three fixes hold; both
+  local servers bind 127.0.0.1; no host name, project id or password is in the repository; the Neon numbers are
+  recorded as Shane's own runs (D-256) and add up (13 scored checks a run, 4 runs, 48 of 52).
+- **Fixed here (small, safe):** `SPIKES.md` no longer opens with "Nothing below has been run on Neon" above a record
+  of Neon runs; it says a spike accepts a local app database (the code always did); a mistyped `SPIKE_OWNER_URL` ends
+  in one line, not a stack trace (no password leak was observed: D-273). The N4 row says "by one client" (D-274).
+- **Recorded, not changed:** "refused" still means any SQLSTATE-shaped code (D-273); D-258's "no retry needed" and
+  "48 ms" narrowed in D-274; Neon ran Postgres 18.7 and the real project will be 17 (D-260 is reasoning, not a run).
+- **Gate:** in the fix PR's body, per command.
+- **You:** (1) merge the fix PR into #17, then #17. (2) Before step 5 is built, decide whether to re-run N1 to N3
+  once on a Postgres 17 branch (minutes). (3) Delete the throwaway Neon project (its password was pasted into a chat).
+
 ## ▶ 2026-12-04 (latest): second pre-merge review of PR #20, verdict FAIL, 2 must-fix fixed (branch `review-fix/pr-20`, draft PR into `per-person-db/step-6-owner-url-out`, not merged)
 Unattended scheduled run (Shane's stored task; no questions asked). Four fresh review agents, one per PR, each given only the diff, the PR text, the plan (PR #10) and Shane's standing decisions. Nothing was pushed to a reviewed branch, nothing merged, no Neon, Vercel or hosting call. Knotwork is not deployed and holds synthetic data only. Decisions D-270 to D-272.
 
