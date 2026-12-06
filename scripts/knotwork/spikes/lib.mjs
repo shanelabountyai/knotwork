@@ -13,6 +13,17 @@ export function ownerUrl() {
     console.error('Set SPIKE_OWNER_URL to the owner URL of a SCRATCH database (a new Neon branch, or a local database).');
     process.exit(2);
   }
+  // Checked here, by hand, so that a mistyped URL ends in one plain line and never reaches `new URL` or `pg`
+  // unguarded. Node's error for an invalid URL carries its input (the whole connection string); with the `pg` this
+  // repository installs that input came out redacted when tried (the pre-merge review, D-273), so this is a guard
+  // against a stack trace and against a later version that does not redact, not the fix of an observed leak.
+  try {
+    const u = new URL(url);
+    if (!/^postgres(ql)?:$/.test(u.protocol) || !u.hostname) throw new Error('not a postgres URL');
+  } catch {
+    console.error('SPIKE_OWNER_URL is not a valid postgresql:// URL. (Its value is not printed.)');
+    process.exit(2);
+  }
   return url;
 }
 
