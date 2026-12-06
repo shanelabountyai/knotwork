@@ -3,7 +3,7 @@ import { can } from '@/core/authz/permissions';
 import { requireOrg } from '@/core/authz/guards';
 import { db } from '@/core/db';
 import { Mark } from '@/app/ui/kw';
-import { SettingsNav } from '@/app/ui/settings-nav';
+import { SettingsIndex, SettingsNav } from '@/app/ui/settings-nav';
 
 // Navigation only. Layouts do not re-run on every navigation, so each page calls requireOrg itself.
 // The top bar (docs/DESIGN_SYSTEM.md): the mark, the workspace's name, Home, Wedding, Members, Settings and Account.
@@ -40,10 +40,10 @@ export default async function OrgLayout({ children, params }: { children: React.
         </div>
       </nav>
       </header>
-      <SettingsNav base={base} links={settings} at="top" />
+      <SettingsNav base={base} links={settings} />
       <div id="content" tabIndex={-1}>
-        {children}
-        <SettingsNav base={base} links={settings} at="index" />
+        {/* On the settings index the page's heading and the list share one <main> (D-210); elsewhere children pass through. */}
+        <SettingsIndex base={base} links={settings}>{children}</SettingsIndex>
       </div>
     </>
   );

@@ -7,6 +7,8 @@ import { resetAuthTables, signInAs } from '../helpers/auth';
 import { NavSignal } from '../helpers/next';
 import { addMember, makeOrg } from '../helpers/org';
 
+export { dbOwner, ownerSql } from '../helpers/owner'; // DDL and TRUNCATE only: the system login owns nothing where the app runs as it ships (D-246)
+
 export { db };
 export type Couple = { slug: string; orgId: string; a: string; b: string; helper: string };
 

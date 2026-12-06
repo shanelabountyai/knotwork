@@ -15,7 +15,7 @@ export function ownerUrl() {
   }
   // Checked here, by hand, so that a mistyped URL ends in one plain line and never reaches `new URL` or `pg`
   // unguarded. Node's error for an invalid URL carries its input (the whole connection string); with the `pg` this
-  // repository installs that input came out redacted when tried (the pre-merge review, D-263), so this is a guard
+  // repository installs that input came out redacted when tried (the pre-merge review, D-273), so this is a guard
   // against a stack trace and against a later version that does not redact, not the fix of an observed leak.
   try {
     const u = new URL(url);

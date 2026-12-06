@@ -1,6 +1,8 @@
+import Link from 'next/link';
 import { showTime } from '@/lib/knotwork/days';
 import { inOrg, requireOrg } from '@/core/authz/guards';
 import { ActionForm } from '@/core/ui/action-form';
+import { isPartner } from '@/lib/knotwork/access';
 import { PAYLOAD } from '@/lib/knotwork/consent/execute';
 import { KIND_LABEL } from '@/lib/knotwork/consent/machine';
 import { expireDue } from '@/lib/knotwork/consent/store';
@@ -50,6 +52,7 @@ export default async function Approvals({ params, searchParams }: { params: Prom
       <WeddingNav who={v.who} nav={v.nav} slug={ctx.slug} life={v.wedding.mode === 'life'} />
       <h1>Approvals</h1>
       <p className="kw-lede">{designatedSentence(usd(w.spendThresholdCents))} Nothing happens until the second key turns; approving does it in the same step.</p>
+      {isPartner(ctx.role) && <p><Link href={`/o/${ctx.slug}/wedding/signing`}>Signing: set up this device</Link> (not needed yet).</p>}
       {v.partners.length < 2 && (
         <p role="status">
           {w.pairedAt
@@ -63,7 +66,7 @@ export default async function Approvals({ params, searchParams }: { params: Prom
           <section aria-label="Waiting for you" className="kw-stack">
             <h2>Waiting for you</h2>
             {justDecided && (
-              <article role="status" aria-label={`${justDecided.status === 'approved' ? 'You approved' : 'You declined'}: ${justDecided.summary}`} className="kw-request kw-result" data-k={justDecided.status === 'approved' ? 'ok' : 'off'}>
+              <article role="status" tabIndex={-1} autoFocus aria-label={`${justDecided.status === 'approved' ? 'You approved' : 'You declined'}: ${justDecided.summary}`} className="kw-request kw-result" data-k={justDecided.status === 'approved' ? 'ok' : 'off'}>
                 <h3>{justDecided.status === 'approved' ? 'Approved' : 'Declined'}: {justDecided.summary}</h3>
                 {justDecided.status === 'approved'
                   ? <Keys state="both" />

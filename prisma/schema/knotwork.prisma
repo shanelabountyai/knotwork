@@ -1207,3 +1207,44 @@ model RecurringDone {
   @@unique([taskId, doneOn])
   @@index([orgId])
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// A Postgres login per partner (plan: docs/knotwork/PER-PERSON-DB-ROLES-PLAN.md, step 4; D-225 onward). Both tables
+// belong to a PERSON, not a workspace (one login per person), so neither has an orgId: both are named in
+// GLOBAL_MODELS (tests/fixtures/app.ts). The app's login may write both and neither holds anything usable: a
+// database password wrapped under a key only that person's passkey can derive, and the same password sealed to the
+// operator's public key. The tables that say which login is which person live in the schema knotwork_private, which
+// is not in this file and which the app's logins cannot reach.
+
+enum PartnerEnrolmentState {
+  pending
+  approved
+}
+
+/// One row per authenticator a partner has added: the same password, wrapped under that authenticator's key.
+model PartnerCredential {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @db.Uuid
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The WebAuthn credential id, base64url. Not a secret.
+  credentialId String   @unique
+  /// AES-GCM (iv, then ciphertext) of the database password under HKDF of the passkey's PRF value, base64url.
+  wrappedKey   String
+  label        String   @default("")
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([userId])
+}
+
+/// A partner's request to be enrolled, waiting for the operator (who checks a fingerprint out of band).
+model PartnerEnrolment {
+  id        String                @id @default(uuid()) @db.Uuid
+  userId    String                @unique @db.Uuid
+  user      User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The database password sealed to the operator's public key; emptied when the operator approves.
+  sealedKey String
+  state     PartnerEnrolmentState @default(pending)
+  createdAt DateTime              @default(now()) @db.Timestamptz(6)
+  /// A date of fact: when the operator approved.
+  decidedAt DateTime?             @db.Timestamptz(6)
+}

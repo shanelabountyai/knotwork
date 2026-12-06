@@ -14,7 +14,9 @@ jobs:
       matrix:
         # addendum §2: off = the owner role (as every clone runs today); enforce = app_rw, NOBYPASSRLS. RLS is opt-in (D-23;
         # owner decision 2026-11-05): a clone runs the enforce leg once it sets the repo variable RLS_ENFORCE=1. The template always runs both.
-        rls: ${{ fromJSON((github.repository == 'shanelabountyai/saas-foundation' || vars.RLS_ENFORCE == '1') && '["off","enforce"]' || '["off"]') }}
+        # Knotwork (D-245, D-247): a third leg, `shipped`, runs the shape a deployment has: app_rw and app_sys, made by the
+        # operator's own script, and NO owner URL behind either of the app's connections. `enforce` is kept as it was.
+        rls: ${{ fromJSON((github.repository == 'shanelabountyai/saas-foundation' || vars.RLS_ENFORCE == '1') && '["off","enforce","shipped"]' || '["off"]') }}
     env:
       # Ephemeral runner-local Postgres, gone when the job ends.
       PGHOST: localhost
@@ -63,10 +65,33 @@ jobs:
           echo "RLS_MODE=enforce" >> "$GITHUB_ENV"
           echo "DATABASE_URL_SYSTEM=$DATABASE_URL" >> "$GITHUB_ENV"
           echo "DATABASE_URL=postgresql://app_rw:app_rw@localhost:5432/$db?connection_limit=8&pool_timeout=20" >> "$GITHUB_ENV"
+      # Knotwork D-245: the shape that ships. The operator's script (scripts/knotwork/operator/app-roles.ts) makes app_rw
+      # (NOBYPASSRLS) and app_sys (BYPASSRLS, owns nothing) as the owner and refuses unless both are fit to run as. From
+      # here on the app's two URLs are those logins and DIRECT_URL is EMPTY (unset to the app): migrations already ran,
+      # above, as the owner. The owner's URL lives on only as TEST_OWNER_URL, which tests/ and e2e/ read for fixtures and
+      # nothing under src/ or scripts/ does (tests/knotwork/runtime-roles.test.ts). The two passwords are CI-only.
+      - name: Shipped shape — app_rw and app_sys, no owner URL behind the app
+        if: matrix.rls == 'shipped'
+        run: |
+          db=${DATABASE_URL%%\?*}; db=${db##*/}
+          KNOTWORK_OWNER_URL="$DATABASE_URL" KNOTWORK_APP_RW_PASSWORD=ci-only-app-rw-password-0123456789abcdef KNOTWORK_APP_SYS_PASSWORD=ci-only-app-sys-password-0123456789abcde npx tsx scripts/knotwork/operator/app-roles.ts
+          echo "RLS_MODE=enforce" >> "$GITHUB_ENV"
+          echo "KNOTWORK_REQUIRE_SHIPPED=1" >> "$GITHUB_ENV"
+          echo "TEST_OWNER_URL=$DATABASE_URL" >> "$GITHUB_ENV"
+          echo "DIRECT_URL=" >> "$GITHUB_ENV"
+          echo "DATABASE_URL_SYSTEM=postgresql://app_sys:ci-only-app-sys-password-0123456789abcde@localhost:5432/$db?connection_limit=2&pool_timeout=20" >> "$GITHUB_ENV"
+          echo "DATABASE_URL=postgresql://app_rw:ci-only-app-rw-password-0123456789abcdef@localhost:5432/$db?connection_limit=8&pool_timeout=20" >> "$GITHUB_ENV"
       # Knotwork: tests/knotwork/schedule-cross.test.ts runs 300 random plans through the Python oracle; here it cannot skip.
-      - run: npx vitest run
+      # On the `shipped` leg one template-owned file is left out, and only there (it runs on `off` and `enforce`):
+      # inv-19's TRUNCATE test issues TRUNCATE "AuditEvent" through the system client and expects the trigger's sentence,
+      # which only a login that MAY truncate can reach; app_sys may not, and is refused earlier, by privilege (D-247).
+      - run: npx vitest run ${{ matrix.rls == 'shipped' && '--exclude tests/invariants/inv-19-audit-append-only.test.ts' || '' }}
         env:
           KNOTWORK_REQUIRE_PYTHON: '1'
+      # ... and the part of that file which does not need a login that may truncate still runs on this leg.
+      - name: INV-19 on the shipped leg — UPDATE and DELETE are refused
+        if: matrix.rls == 'shipped'
+        run: npx vitest run tests/invariants/inv-19-audit-append-only.test.ts -t "rejects UPDATE and DELETE"
       # Production build, served — the way it ships. login.spec.ts drives a real page.
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test

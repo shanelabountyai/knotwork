@@ -6,7 +6,7 @@ import { startOidcMock, type OidcMock } from '../tests/helpers/oidc-mock';
 
 // Addendum §3 end to end against the local mock provider: /login routes a verified SSO domain to the provider, the
 // callback signs in, and the user lands on /onboarding inside the org (JIT). Needs SSO_ENABLED=1 (playwright.config.ts).
-const db = new pg.Pool({ connectionString: process.env.DATABASE_URL_SYSTEM ?? process.env.DATABASE_URL, max: 1 }); // fixtures as the owner (RLS enforce)
+const db = new pg.Pool({ connectionString: process.env.TEST_OWNER_URL || (process.env.DATABASE_URL_SYSTEM ?? process.env.DATABASE_URL), max: 1 }); // fixtures as the owner (RLS enforce)
 const slug = `e2e-sso-${randomUUID().slice(0, 8)}`;
 const domain = `${slug}.example`;
 let mock: OidcMock;

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { addCategory } from '@/app/o/[org]/wedding/actions';
 import { now } from '@/core/clock';
 import { addDays, dayOfDb, todayIn } from '@/lib/knotwork/days';
-import { as, db, makeWedding, ok, type Couple } from './db';
+import { as, db, makeWedding, ok, ownerSql, type Couple } from './db';
 
 // D-209: a temporary table must not answer a guard's question. No Knotwork guard function set `search_path`, and each
 // names its tables unqualified ("ConsentRequest", "Membership", "Wedding", "Org"). Postgres looks in the session's
@@ -36,7 +36,7 @@ async function expectShadow(run: Run, table: string, where: string, n = 1) {
  * real table, so on a pooled connection the attack works or not by luck. An attacker opens a session and goes first.
  */
 async function asAppLogin(steps: (run: Run) => Promise<unknown>) {
-  const client = new pg.Client({ connectionString: process.env.DATABASE_URL_SYSTEM || process.env.DATABASE_URL });
+  const client = new pg.Client({ connectionString: process.env.TEST_OWNER_URL || process.env.DATABASE_URL_SYSTEM || process.env.DATABASE_URL }); // the owner: it made the probe role and may SET ROLE to it
   await client.connect();
   const run: Run = (q) => client.query(q);
   try {
@@ -58,15 +58,15 @@ const pendingRequest = (kind: string, payload: object) =>
 
 beforeAll(async () => {
   ROLE = `knotwork_search_path_probe_${(await db.$queryRaw<{ d: string }[]>`SELECT current_database() AS d`)[0]!.d}`.replace(/[^a-z0-9_]/gi, '_').slice(0, 63);
-  await db.$executeRawUnsafe(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${ROLE}') THEN CREATE ROLE "${ROLE}" NOLOGIN NOBYPASSRLS NOSUPERUSER; END IF; END $$`);
-  await db.$executeRawUnsafe(`GRANT "${ROLE}" TO CURRENT_USER`);
-  await db.$executeRawUnsafe(`GRANT USAGE ON SCHEMA public TO "${ROLE}"`);
-  await db.$executeRawUnsafe(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${ROLE}"`);
-  await db.$executeRawUnsafe(`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO "${ROLE}"`);
+  await ownerSql(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${ROLE}') THEN CREATE ROLE "${ROLE}" NOLOGIN NOBYPASSRLS NOSUPERUSER; END IF; END $$`);
+  await ownerSql(`GRANT "${ROLE}" TO CURRENT_USER`);
+  await ownerSql(`GRANT USAGE ON SCHEMA public TO "${ROLE}"`);
+  await ownerSql(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${ROLE}"`);
+  await ownerSql(`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO "${ROLE}"`);
 });
 afterAll(async () => {
-  await db.$executeRawUnsafe(`DROP OWNED BY "${ROLE}"`);
-  await db.$executeRawUnsafe(`DROP ROLE "${ROLE}"`);
+  await ownerSql(`DROP OWNED BY "${ROLE}"`);
+  await ownerSql(`DROP ROLE "${ROLE}"`);
 });
 beforeEach(async () => {
   date = addDays(today(), 330);
@@ -91,7 +91,9 @@ describe('structure: every function in public pins its search_path, with pg_temp
     const unpinned = fns.filter((f) => (f.config ?? []).filter((s) => s.startsWith('search_path=')).join() !== PIN).map((f) => `${f.fn}: ${JSON.stringify(f.config)}`);
     expect(unpinned, 'create the function with: SET search_path = pg_catalog, public, pg_temp (the list, not one quoted string)').toEqual([]);
     // SECURITY DEFINER runs as the owner, so an unpinned one is the worst kind: none may be missed.
-    expect(fns.filter((f) => f.definer).map((f) => f.fn)).toEqual(['org_event_assign_seq()']);
+    // Two: the template's, and since the per-person logins (plan PR #10, step 4) knotwork_sign, which has to be definer
+    // (its caller has no right on the private schema) and is pinned like every other (the list above found it).
+    expect(fns.filter((f) => f.definer).map((f) => f.fn)).toEqual(['knotwork_sign(text,uuid,uuid,text)', 'org_event_assign_seq()']);
     // And nothing fires a function this query cannot see (a trigger function in another schema).
     const elsewhere = await db.$queryRaw<{ fn: string }[]>`
       SELECT DISTINCT t.tgfoid::regprocedure::text AS fn FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid JOIN pg_namespace n ON n.oid = p.pronamespace

@@ -8,7 +8,7 @@ deployed and holds synthetic data only; a spike never touches a real role or a r
 browsers, N4 warm, and P1 on one Mac. What he saw is in "Record" below. **Still owed:** N4 cold, N2's second half
 (#20's role script on a Neon branch) and three P1 rows (D-259). No unattended run has called Neon. Where a script
 could also run against a local Postgres, it was, and that result is in "Local results": a local pass says the SQL is
-right on stock Postgres 17 and nothing about Neon. (Until the pre-merge review, D-263, this paragraph still said
+right on stock Postgres 17 and nothing about Neon. (Until the pre-merge review, D-273, this paragraph still said
 "Nothing below has been run on Neon", which the record below had made untrue.)
 
 ## Before you start (once, about ten minutes)
@@ -186,8 +186,8 @@ Checklist, one row per device and browser in the record below:
 | N2 second half | | | not run | Needs #20's role setup script on a Neon branch; its commands are in #20 |
 | N3 (first browser) | 2026-12-04 | Chrome 157, macOS | **PASS** on N3.1, N3.2, N3.4, N3.16; N3.15 FAIL (D-257) | `session_user=kwspike_browser`, `current_user=neondb_owner`; N3.5 to N3.11 refused (`42501`). Request went to the shared regional `api.<region>.aws.neon.tech` host, not the project's endpoint; `access-control-allow-origin: *`; preflight: required by the custom header, not seen separately in the filtered list. Round trips 45 to 49 ms. N3.15: Neon answered the wrong password with HTTP 400, "password authentication failed", no SQLSTATE: a real refusal the script scores as `error` (D-257) |
 | N3 (second browser) | 2026-12-04 | Safari 26.5, macOS | **PASS**, the same as Chrome; N3.15 the same | Round trips 46 to 48 ms. Terminal over 4 runs: 48 of 52, the 4 failures all N3.15 |
-| N4 warm | 2026-12-04 | from Node | measured | N4.1 268 ms; N4.2 median 48 ms (46 to 132, n=20); N4.3 1 idle connection after a query; **N4.4 six `pg_sleep(3)` at once under `CONNECTION LIMIT 2`: 6 worked, 0 refused, 18.4 s, at most 1 connection: queued one at a time on one connection** (so the limit of 2 was never reached over HTTP **by one client**; two devices at once, or a direct connection holding a slot, were not observed: D-264); N4.5 the idle connection closed after about 304 s |
-| N4 cold (timed from Node as the owner, not from a browser) | | | owed | Run `--cold` once the console shows the compute suspended |
+| N4 warm | 2026-12-04 | from Node | measured | N4.1 268 ms; N4.2 median 48 ms (46 to 132, n=20); N4.3 1 idle connection after a query; **N4.4 six `pg_sleep(3)` at once under `CONNECTION LIMIT 2`: 6 worked, 0 refused, 18.4 s, at most 1 connection: queued one at a time on one connection** (so the limit of 2 was never reached over HTTP **by one client**; two devices at once, or a direct connection holding a slot, were not observed: D-274); N4.5 the idle connection closed after about 304 s |
+| N4 cold (timed from Node as the owner, not from a browser) | 2026-12-04 | from Node, as the owner | measured | **N4.cold first query after suspension 926 ms**; the next five median 44 ms (43 to 46). A partner whose signature wakes the branch waits about a second. Run after the console showed the compute idle |
 | P1 (device 1) | 2026-12-04 | Mac, Chrome 157, platform passkey (iCloud Keychain) | **PASS** | PRF value at creation; the same fingerprint at creation and on use; the wrapped secret unwrapped |
 | P1 (device 2) | 2026-12-04 | the same Mac, Safari 26.5, platform passkey | **PASS** | PRF value at creation; the same fingerprint on use; unwrapped. (A second person's device: owed, D-259) |
 | P1 (one synced passkey, two devices) | | | owed before a real couple enrols (D-259) | Needs the two files over HTTPS on one host name |

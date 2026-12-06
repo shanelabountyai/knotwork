@@ -9,7 +9,7 @@ import { addDays, dayOfDb, todayIn } from '@/lib/knotwork/days';
 import { previewDateMove } from '@/lib/knotwork/schedule/store';
 import { resetAuthTables } from '../helpers/auth';
 import { addMember, makeOrg } from '../helpers/org';
-import { as, db, goToDay, makeWedding, ok, outcome, type Couple } from './db';
+import { as, db, goToDay, makeWedding, ok, outcome, ownerSql, type Couple } from './db';
 
 // D-190 to D-197: the five findings D-172 recorded from the independent review of PR #8, attacked with raw SQL as the
 // owner role, past all application code, and each beside the legitimate path it must not refuse (two keys, solo mode,
@@ -372,7 +372,7 @@ describe('the migration on existing data', () => {
     return sql(text.slice(start, end));
   };
   afterEach(async () => {
-    await sql('ALTER TABLE "Vendor" ENABLE TRIGGER "Vendor_request_once"');
+    await ownerSql('ALTER TABLE "Vendor" ENABLE TRIGGER "Vendor_request_once"');
   });
 
   it('marks every approved booking and contract request that names a vendor as used on that vendor, and no other', async () => {
@@ -381,10 +381,10 @@ describe('the migration on existing data', () => {
     await ok(addVendor(c.slug, { name: 'Second Vendor', category: 'dj', contactName: '', email: '', phone: '' }));
     const second = await db.vendor.findFirstOrThrow({ where: { orgId: c.orgId, name: 'Second Vendor' } });
     // The state before the migration: no list on any vendor.
-    await sql('ALTER TABLE "Vendor" DISABLE TRIGGER "Vendor_request_once"');
+    await ownerSql('ALTER TABLE "Vendor" DISABLE TRIGGER "Vendor_request_once"');
     await sql(`UPDATE "Vendor" SET "usedRequestIds" = NULL WHERE "orgId" = '${c.orgId}'`);
     await backfill();
-    await sql('ALTER TABLE "Vendor" ENABLE TRIGGER "Vendor_request_once"');
+    await ownerSql('ALTER TABLE "Vendor" ENABLE TRIGGER "Vendor_request_once"');
     expect([...(await vendor()).usedRequestIds].sort()).toEqual([a, s].sort());
     expect((await vendor(second.id)).usedRequestIds).toEqual([]);
     await sql(`UPDATE "Vendor" SET status = 'considering', "contractSignedOn" = NULL WHERE id = '${vendorId}'`);

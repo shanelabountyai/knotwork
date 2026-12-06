@@ -104,6 +104,58 @@ Consent notes:
 - Scheduled texts go only between 9:00 and 19:59 in the wedding's time zone.
 - Texts carry no household name, and no list, wave or invite date (rule 3; the A-vs-B sweep covers every body).
 
+## The database on Neon: which URL goes where (plan PR #10, section 6)
+
+**Not verified on Neon** (spike N2 in `docs/knotwork/SPIKES.md` asks whether Neon lets the owner make a `BYPASSRLS`
+login in SQL). Verified here on Postgres 17 only, where CI's `shipped` leg runs the whole app this way.
+
+The rule (Shane's Q2): **the database owner's URL is not in the running app.** A table's owner can switch off its own
+triggers, so an app that holds the owner's URL can undo every guard. The app gets two logins that own nothing:
+
+| Login | Made by | What it is | Goes in the host's settings as |
+|---|---|---|---|
+| `app_rw` | `app-roles.ts`, as the owner | `LOGIN NOBYPASSRLS`; row-level security binds it | `DATABASE_URL` (through the pooler, the `-pooler` host) |
+| `app_sys` | `app-roles.ts`, as the owner | `LOGIN BYPASSRLS`, **owns nothing**: it crosses workspaces for the closed list of paths in `src/core/db/cross-org.ts`, and every trigger binds it | `DATABASE_URL_SYSTEM` (through the pooler) |
+| the owner (the role the Neon console made) | Neon | migrates; owns every table | **Nowhere in the host's settings.** Your password manager only |
+
+Also set `RLS_MODE=enforce`. **Do not set `DIRECT_URL` in the host's settings at all**: nothing at run time reads it
+(a test holds that), and the build does not migrate.
+
+### Once per database, from your own machine
+
+```sh
+# 1. migrate, as the owner (the direct host, not the pooler)
+ALLOW_CLOUD_DB=1 DIRECT_URL='<owner url, direct>' DATABASE_URL='<owner url, direct>' npx prisma migrate deploy
+# 2. make the two logins and their grants, as the owner
+ALLOW_CLOUD_DB=1 KNOTWORK_OWNER_URL='<owner url, direct>' \
+  KNOTWORK_APP_RW_PASSWORD='<32+ characters you chose>' KNOTWORK_APP_SYS_PASSWORD='<another 32+>' \
+  npx tsx scripts/knotwork/operator/app-roles.ts
+# 3. at any time: are the two logins still fit to run as? (changes nothing, needs no passwords)
+ALLOW_CLOUD_DB=1 KNOTWORK_OWNER_URL='<owner url, direct>' npx tsx scripts/knotwork/operator/app-roles.ts --check
+```
+
+Step 2 refuses, and says why, if either login is a superuser, can create roles or databases, owns a table,
+function, type, schema or the database, is a member of another role, may create objects, holds TRUNCATE, TRIGGER
+or REFERENCES on a table, may set a server parameter, or may write the migration history; `--check` looks for the
+same things. It is a list of the ways found so far, not a proof that there is no other. It also refuses if the host will not create `app_sys` with `BYPASSRLS` (that is spike N2 failing: the system URL
+cannot leave the owner on that host, and that decision comes back to Shane). Run step 2 again after a later
+migration; `--rotate` changes both passwords. Never make these two logins in the Neon console or with the Neon API:
+roles made there join `neon_superuser`.
+
+This replaces, for Knotwork, the SQL block and the "`DATABASE_URL_SYSTEM` = the owner" line in `README.md`'s
+"Row-level security on Neon" (that section is the template's and is not edited here).
+
+### Later migrations
+
+As step 1, from your machine, with the owner's URL from your password manager. When there is a deployment, a
+manually started workflow that holds the owner's URL as a secret of a protected environment, and does nothing
+else, is the plan's other option; it is not built. Either way it is never part of the app's build.
+
+### Locally
+
+Nothing changes: `npm run db:setup` (the template's) still writes the owner as `DATABASE_URL_SYSTEM` in
+`.env.local`, on a laptop database with synthetic data. The shipped shape is what CI's `shipped` leg runs.
+
 ## Still a stub, or not built
 
 - **No delivery status.** A message counts as sent when the provider accepts it. Bounces, complaints, carrier
@@ -121,3 +173,81 @@ Consent notes:
 - **Captured messages** (outside production) are kept in `CapturedMessage` with their bodies; the demo inbox reads
   them.
 - Only RSVP reminders use the outbox. Nothing else in Knotwork sends a message.
+
+## A database login per partner (the operator's runbook; plan PR #10, step 4)
+
+**Not required yet, and not verified on Neon.** Nothing asks for a signature until the guards are switched on (plan
+step 5, after the spikes in `docs/knotwork/SPIKES.md`). Until then this section is how to enrol so it is ready; no real
+couple uses Knotwork before step 5 has landed. Knotwork is not deployed.
+
+What exists: each partner can make a signing passkey on the **Signing** page (linked from Approvals). Their browser
+makes a random database password, keeps it wrapped under the passkey, and seals a copy to the operator's public key.
+The operator (Shane) checks a fingerprint with the partner out of band and runs a script that creates that partner's
+Postgres login. The app never holds a partner's password, the provisioner's, or the operator's private key.
+
+### Once per deployment
+
+1. **Choose the permanent domain first** (Shane's answer 5). A passkey, and every password wrapped under it, works
+   only on the host name it was made on. Moving the app to another domain orphans every wrapping: each partner is
+   reset and enrols again.
+2. **Make the operator's enrolment key**, on your own machine, and commit only its public half:
+   ```sh
+   npx tsx scripts/knotwork/operator/keygen.ts ~/somewhere-outside-the-repo/knotwork-operator-key.json
+   ```
+   Paste the line it prints into `src/lib/knotwork/signing/operator-key.ts` (`OPERATOR_PUBLIC_KEY`), in a commit of
+   its own. Until that is deployed, enrolment is closed: the page says so and the action refuses. Keep the private
+   file in your password manager. It never goes in the repository, the host's settings or CI.
+3. **Make the provisioner**, as the database owner, after `prisma migrate deploy`:
+   ```sh
+   ALLOW_CLOUD_DB=1 KNOTWORK_OWNER_URL='<owner url>' KNOTWORK_PROVISIONER_PASSWORD='<32+ characters you chose>' \
+     npx tsx scripts/knotwork/operator/roles.ts
+   ```
+   `knotwork_provisioner` can create and drop partner logins and nothing else of note (it reads no wedding table).
+   Its URL lives in your password manager and your shell. **Never in the app's environment, never in CI.** If the host
+   refuses `CREATEROLE` on a SQL-made role (spike N1), skip this step and use the owner's URL wherever a command
+   below says `KNOTWORK_PROVISIONER_URL`.
+   Never make a partner login in the Neon console or with the Neon API: roles made there join `neon_superuser`.
+
+### For each partner
+
+1. They open **Signing** from the Approvals page **of the wedding they are a partner of**, create a signing passkey,
+   and read you the 16-character fingerprint **themselves**, by phone or in person. Not in a message from the app.
+   The fingerprint covers the person, that wedding and the new password.
+2. You run, with what they read out:
+   ```sh
+   ALLOW_CLOUD_DB=1 KNOTWORK_PROVISIONER_URL='<provisioner url>' KNOTWORK_OPERATOR_KEY_FILE=~/…/knotwork-operator-key.json \
+     npx tsx scripts/knotwork/operator/enrol.ts --email <their email> --workspace <slug> --fingerprint "<what they read>"
+   ```
+   It refuses unless the fingerprint matches that person, that workspace and what was sealed, and the person is an
+   owner of the workspace; it then prints the account and workspace ids it enrolled. **If it says the fingerprint
+   does not match, do not retry with another value: have them start again.** A mismatch is what a forged enrolment,
+   or an email or workspace address re-pointed in the database, looks like.
+3. A further device needs no operator step: the partner adds it from a device that can already sign.
+4. A partner of a second wedding cannot be enrolled for it yet: one login, one workspace (D-242). Not built.
+
+### When something goes wrong
+
+| Situation | What to do |
+|---|---|
+| A partner lost every signing device | `reset.ts --email <their email>` first changes nothing and names the account, login and workspace that email leads to; if that is the person, run it again with `--confirm <that login>`. Then they enrol again from step 1 (a new passkey, a new fingerprint). Nothing the app or the other partner holds can do this |
+| A workspace or an account was deleted | Its login still exists and still counts toward the host's role limit. `sweep.ts` lists such logins; `sweep.ts --apply` removes them |
+| The enrol script warns about the number of roles | It warns from 400 and refuses at 490 (Neon allows 500 a branch). Nobody enrolled is affected. Getting past it is your decision (PR #10, section 8, question 4) |
+| A device says its passkey "cannot hold a signing key" | That authenticator gives no PRF value. It is refused; there is no recovery code and no server-held copy (your answer 2). A phone's built-in passkey or a security key works |
+| The provisioner's password may have leaked | `roles.ts --rotate` with a new `KNOTWORK_PROVISIONER_PASSWORD`. Never drop and re-create the role: that loses its rights over every partner login |
+
+### Do not
+
+- Put `KNOTWORK_OWNER_URL`, `KNOTWORK_PROVISIONER_URL` or the operator key file anywhere the app or CI can read.
+- Create a preview or development branch from a Neon branch that holds real partners: a child branch is understood
+  to copy its parent's roles and passwords (not verified; PR #10, "Not verified").
+- Seed the demo couples on a database that holds real couples: demo logins have public passwords. The seed makes
+  them only for the workspace and accounts it has just created, and the scripts refuse to give a public password
+  to a login not marked as a demo one where the app cannot write; but the seed itself turns whichever account
+  holds a demo email address into a demo account, and anyone who learns the host can connect as a demo login and
+  read the system catalogs.
+
+### What stays open (see the plan's "What is closed, and what is not")
+
+Until step 5: everything D-190 recorded. After it: the operator and the host can become any partner; a server that
+is fully controlled, or a script injected into the Signing or Approvals page, can misuse a partner's passkey while
+that partner is using it; the demo couples are public by design.
