@@ -8,7 +8,7 @@ import { addDays, dayOfDb, todayIn } from '@/lib/knotwork/days';
 import { previewDateMove } from '@/lib/knotwork/schedule/store';
 import { resetAuthTables } from '../helpers/auth';
 import { addMember, makeOrg } from '../helpers/org';
-import { as, db, goToDay, makeWedding, ok, type Couple } from './db';
+import { as, db, goToDay, makeWedding, ok, ownerSql, type Couple } from './db';
 
 // D-170 (review of PR #6, should-fix 2). The wedding's designated guards used to refuse a change only when it named
 // the PREVIOUS request. An executed request stays 'approved', so a direct UPDATE could name an older one again: the
@@ -177,7 +177,7 @@ describe('the migration on existing data', () => {
     return sql(text.slice(start, end));
   };
   afterEach(async () => {
-    await sql('ALTER TABLE "Wedding" ENABLE TRIGGER "Wedding_request_once"');
+    await ownerSql('ALTER TABLE "Wedding" ENABLE TRIGGER "Wedding_request_once"');
   });
 
   it('marks every approved date, rules and mode request of the workspace as used, so none is new again', async () => {
@@ -188,10 +188,10 @@ describe('the migration on existing data', () => {
     const a = await switchTo('life');
     const b = await switchTo('planning');
     // The state before the migration: no list.
-    await sql('ALTER TABLE "Wedding" DISABLE TRIGGER "Wedding_request_once"');
+    await ownerSql('ALTER TABLE "Wedding" DISABLE TRIGGER "Wedding_request_once"');
     await sql(`UPDATE "Wedding" SET "usedRequestIds" = NULL WHERE "orgId" = '${c.orgId}'`);
     await backfill();
-    await sql('ALTER TABLE "Wedding" ENABLE TRIGGER "Wedding_request_once"');
+    await ownerSql('ALTER TABLE "Wedding" ENABLE TRIGGER "Wedding_request_once"');
     expect([...(await wedding()).usedRequestIds].sort()).toEqual([rules, a, b].sort());
     await expect(sql(`UPDATE "Wedding" SET mode = 'life', "modeRequestId" = '${a}', "modeChangedAt" = now() WHERE "orgId" = '${c.orgId}'`)).rejects.toThrow(USED);
     await expect(sql(`UPDATE "Wedding" SET "spendThresholdCents" = 1, "settingsRequestId" = NULL WHERE "orgId" = '${c.orgId}'`)).rejects.toThrow(/changing the approval rules/);

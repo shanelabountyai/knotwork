@@ -7,6 +7,7 @@ import { now } from '@/core/clock';
 import { addDays, todayIn } from '@/lib/knotwork/days';
 import { resetAuthTables } from '../helpers/auth';
 import { addMember, makeOrg, roleOf } from '../helpers/org';
+import { ownerSql, TEST_OWNER_URL } from '../helpers/owner';
 import { as, db, makeWedding, ok, type Couple } from './db';
 
 // D-220 (owner decision Q6 of the per-person-roles plan; plan section 3 "The owner set", section 7 step 3 and attack 9):
@@ -17,21 +18,7 @@ const MIGRATION = 'prisma/migrations/20261203000000_knotwork_owner_freeze/migrat
 const FULL = /already has its two partners; nobody else can become one/;
 const MOVED = /a partner's membership cannot be moved to another person or workspace/;
 const TWO = /a wedding has at most two partners/;
-const sql = (q: string) => db.$executeRawUnsafe(q);
-// The database owner's URL, for what only the owner may do (switch a trigger off, make a role). TEST_OWNER_URL first:
-// step 6 of the plan (PR #20) makes the system login `app_sys`, which owns nothing, and leaves DIRECT_URL empty on its
-// `shipped` CI leg; there the owner is reachable under this name only (D-266). Unset, this is what it was before.
-const OWNER_URL = (process.env.TEST_OWNER_URL || process.env.DIRECT_URL || process.env.DATABASE_URL_SYSTEM || process.env.DATABASE_URL)!;
-/** One statement as the table's owner, on a connection of its own (committed at once, as `sql` commits). */
-async function ownerSql(q: string) {
-  const cl = new pg.Client({ connectionString: OWNER_URL });
-  await cl.connect();
-  try {
-    await cl.query(q);
-  } finally {
-    await cl.end();
-  }
-}
+const sql = ownerSql; // the owner, also where the app's own logins are not (CI's shipped leg, D-246)
 const date = () => addDays(todayIn('America/Chicago', now()), 330);
 const owners = async (orgId: string) => (await db.membership.findMany({ where: { orgId, role: 'owner' }, select: { userId: true } })).map((m) => m.userId).sort();
 const newUser = async (email: string) => (await db.user.create({ data: { email, totpEnrolledAt: now() } })).id;
@@ -187,7 +174,7 @@ describe('a workspace and its wedding', () => {
 
 // Found by the independent review of this change (D-224), each reproduced there before the fix.
 describe('the review\'s findings', () => {
-  const url = OWNER_URL;
+  const url = (TEST_OWNER_URL || process.env.DIRECT_URL || process.env.DATABASE_URL_SYSTEM || process.env.DATABASE_URL)!;
   const opened: pg.Client[] = [];
   const session = async () => {
     const cl = new pg.Client({ connectionString: url });

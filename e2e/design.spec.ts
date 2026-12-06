@@ -5,7 +5,7 @@ import pg from 'pg';
 // The design pass (docs/DESIGN_SYSTEM.md, docs/design/HANDOFF.md): the current tab is marked, the skip link reaches the
 // page, nothing scrolls sideways at 390 px in either scheme, and the two-key state reads in words on Approvals.
 const ORG = '/o/juniper-rowan';
-const db = new pg.Pool({ connectionString: process.env.DATABASE_URL_SYSTEM ?? process.env.DATABASE_URL, max: 1 });
+const db = new pg.Pool({ connectionString: process.env.TEST_OWNER_URL || (process.env.DATABASE_URL_SYSTEM ?? process.env.DATABASE_URL), max: 1 });
 
 async function signIn(browser: Browser, email: string, opts: Parameters<Browser['newContext']>[0] = {}): Promise<Page> {
   const page = await (await browser.newContext(opts)).newPage();
@@ -124,6 +124,10 @@ test('DUX answers: a past wedding is calm, settings sit behind one link, counts 
   await expect(glance).not.toContainText(/late|short|can't fit/);
   await expect(sage.getByRole('link', { name: 'Move the date' })).toHaveCount(0);
   await expect(sage.getByRole('region', { name: 'Life-admin mode' })).toBeVisible();
+  // ...and not on the schedule either, neither in its body nor as a tab of Plan's row (post-merge review, D-210).
+  await sage.goto('/o/sage-wren/wedding/schedule');
+  await expect(sage.getByRole('navigation', { name: 'Wedding' }).getByRole('link', { name: 'Schedule' })).toBeVisible();
+  await expect(sage.getByRole('link', { name: 'Move the date' })).toHaveCount(0);
   await sage.goto('/o/sage-wren/wedding/dashboard');
   await expect(sage.getByRole('region', { name: 'Tasks' })).toContainText('still open');
   await expect(sage.getByRole('region', { name: 'Tasks' })).not.toContainText('Overdue');
@@ -135,7 +139,9 @@ test('DUX answers: a past wedding is calm, settings sit behind one link, counts 
   for (const gone of ['Audit log', 'Security', 'SSO', 'API keys', 'Export or delete']) await expect(top.getByRole('link', { name: gone, exact: true })).toHaveCount(0);
   await top.getByRole('link', { name: 'Settings' }).click();
   await expect(juniper.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
-  const settings = juniper.getByRole('navigation', { name: 'Settings' });
+  // The list is inside the page's main landmark, each link described by its line (D-210).
+  const settings = juniper.getByRole('main').getByRole('navigation', { name: 'Settings' });
+  await expect(settings.getByRole('link', { name: 'Audit log' })).toHaveAccessibleDescription('Every sign-in and change, as the template records it.');
   await settings.getByRole('link', { name: 'Audit log' }).click();
   await expect(juniper.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Audit log' })).toHaveAttribute('aria-current', 'page');
 
