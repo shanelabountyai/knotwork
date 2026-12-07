@@ -38,7 +38,7 @@ export default async function Guests({ params }: { params: Promise<{ org: string
           <li>{s.count.attending} attending ({counted(s.count.adults, 'adult', 'adults')}, {counted(s.count.kids, 'child', 'children')}, {counted(s.count.infants, 'infant', 'infants')}), {s.count.declined} declined, {s.count.pending} not answered</li>
           <li>{s.count.responded} of {s.count.invited} invited have answered ({s.count.responseRatePct}%)</li>
           <li>{s.cap.held} of {s.plan.cap} seats held, {s.cap.available} free</li>
-          <li>Cost so far: {usd(s.costCents)} ({s.count.catererMeals} meals: {s.count.adults} adult, {s.count.kids} kids, {s.count.vendorMeals} vendor)</li>
+          <li>Cost so far: {usd(s.costCents)} ({s.count.catererMeals} meals: adult {s.count.adults}, kids {s.count.kids}, vendor {s.count.vendorMeals})</li>
           <li>Venue: <Status k={({ unset: 'off', 'below-min': 'wait', ok: 'ok', 'over-max': 'late' } as const)[venueStatus(s.count.attending, s.plan.venueMin, s.plan.venueMax)]}>{VENUE[venueStatus(s.count.attending, s.plan.venueMin, s.plan.venueMax)]}</Status>{s.plan.venueMin !== null && ` (minimum ${s.plan.venueMin})`}{s.plan.venueMax !== null && ` (maximum ${s.plan.venueMax})`}</li>
         </ul>
         <h3>What changed</h3>

@@ -32,8 +32,9 @@ export const dbOfDay = (d: Day): Date => new Date(`${d}T00:00:00Z`);
 export const showDay = (d: Day) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).format(dbOfDay(d));
 
 /**
- * A moment for people, in the wedding's time zone (PRD DUX-5, D-204): 'Fri, Dec 4, 2026, 6:45 PM'. Both partners read the
- * same clock for the same moment (an expiry, a decision), whatever zone their own device is in.
+ * A moment for people, in the wedding's time zone (PRD DUX-5, D-204): 'Fri, Dec 4, 2026, 6:45 PM CST'. Both partners read
+ * the same clock for the same moment (an expiry, a decision), whatever zone their own device is in; the zone's short
+ * name says which clock that is (D-291).
  */
 export const showTime = (at: Date, timeZone: string) =>
-  new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(at).replace(/\u202f/g, ' ');
+  new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(at).replace(/\u202f/g, ' ');

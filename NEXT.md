@@ -1,5 +1,17 @@
 # NEXT
 
+## ▶ 2026-12-07: Shane's answers to the #12 review's open items (branch `decisions/review-answers-2026-12-07`; PR, not merged, not deployed)
+Live session with Shane. Decisions D-290 to D-292 (numbered after D-288 on `main` and D-289 on #31).
+- **D-290:** "1 kids" reworded label first ("adult 4, kids 1, vendor 1"). This reverses D-261, after this session
+  asked again by mistake and Shane chose the change.
+- **D-291:** all six of the review's display nits built: the Money badge's words, the waves day in the wedding's
+  zone, the zone named on times, no flag count in life-admin mode, Solo in the legend only before pairing, and the
+  date page after the day.
+- **D-292:** D-214 asked again; Shane gave the same answer as D-262, and the request is drafted in
+  `docs/knotwork/upstream/harness-time-limit.md`. The LinkedIn bracketed lines are cut. Shane asked for screenshots
+  of every demo stop first; they were sent in the chat (24 images, 17 stops), not committed.
+- **You:** send the upstream request; then click through `docs/DEMO.md` yourself.
+
 ## ▶ 2026-12-07 (latest): #26 and #27 merged, #22 closed (D-288)
 Step 5 ("guards on") and the owner-freeze lock migration are both on `main`. **Deploy the owner-freeze migration only while the app is quiet (D-278, S8).**
 **Next:** the owed items: the N2 second half on a Neon branch with `app_sys` (Shane runs it by hand; the commands are in #20); the P1 device rows before a real couple enrols (D-259); the two asks to saas-foundation (a configurable harness limit, D-262; the after-sign-in hook, DUX-2, D-201).

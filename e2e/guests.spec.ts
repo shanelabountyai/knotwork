@@ -36,7 +36,7 @@ test('the seeded list fills the cap exactly, so the B list waits', async () => {
   const summary = juniper.getByRole('list', { name: 'Headcount summary' });
   await expect(summary).toContainText('5 attending (4 adults, 1 child, 0 infants), 0 declined, 5 not answered');
   await expect(summary).toContainText('12 of 12 seats held, 0 free');
-  await expect(summary).toContainText('Cost so far: $423.00 (6 meals: 4 adult, 1 kids, 1 vendor)'); // 4 × $87 + $35 + $40
+  await expect(summary).toContainText('Cost so far: $423.00 (6 meals: adult 4, kids 1, vendor 1)'); // 4 × $87 + $35 + $40
   await expect(juniper.getByRole('table', { name: 'Households' }).locator('tbody tr')).toHaveCount(9);
   await juniper.goto(`${ORG}/wedding/guests/waves`);
   await expect(juniper.getByRole('region', { name: 'B list' })).toContainText('No seats are free for anyone who is waiting.');
@@ -161,7 +161,7 @@ test('the caterer\'s brief carries counts and dietary rollups, never a guest\'s 
   await juniper.getByRole('button', { name: 'Regenerate brief' }).click();
   const brief = juniper.getByLabel('Vendor brief');
   await expect(brief).toContainText('- Confirmed so far: 5 attending (4 adults, 1 child, 0 infants)');
-  await expect(brief).toContainText('- Meals: 6 (4 adult, 1 kids, 1 vendor)');
+  await expect(brief).toContainText('- Meals: 6 (adult 4, kids 1, vendor 1)');
   await expect(brief).toContainText('- Dietary: gluten free 1, nut allergy 1, vegetarian 1');
   const text = (await brief.textContent())!;
   for (const name of ['Linda', 'Lindqvist', 'Omar', 'Wren', 'Priya', 'Rao', 'Robin', 'Ashby', 'Okoro']) expect(text, name).not.toContain(name);
