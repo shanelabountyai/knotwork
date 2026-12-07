@@ -25,9 +25,10 @@ Unattended scheduled run (Shane's stored task; no questions asked). Two fresh re
   (D-267, the pairing latch under row-level security) is repeated in D-284 so closing it loses nothing. #24 is not
   superseded. Conflicts: `NEXT.md` only between #26 and #27 (keep both); `decisions.md` merges without a conflict and
   then holds two different rows each for D-268 to D-272. Not renumbered here.
-- **Gate:** in the fix PR's body, per command.
+- **Gate:** in the fix PR's body, per command. Not run here: `foundation:drift` (the template tag is not in this
+  clone), `foundation:check-modules` (no `rsync`), the Playwright suite, anything against Neon. CI decides.
 - **You:** (1) read D-280 and merge this PR into #26 if you agree. (2) Merge #24. (3) Merge #26, then #27 (both carry a
-  migration: yours). (4) Close #22 unmerged. (5) Renumber the doubled rows D-265 to D-272 once all are on `main`.
+  migration: yours). (4) Close #22 unmerged. (5) Renumber the doubled rows (D-268 to D-272, two each) once all are on `main`.
   (6) Decide D-282 (a): reword #26's first line before merging, or leave it.
 
 ## ▶ Step 5 "guards on": built, draft PR open on `per-person-db/step-5-guards-on` (2026-12-05); Shane merges
