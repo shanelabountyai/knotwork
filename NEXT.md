@@ -1,5 +1,35 @@
 # NEXT
 
+## ▶ 2026-12-06 (latest): independent pre-merge review of PR #26, verdict FAIL, 1 must-fix fixed (branch `review-fix/pr-26`, draft PR into `per-person-db/step-5-guards-on`, not merged); and of PR #27, verdict PASS
+Unattended scheduled run (Shane's stored task; no questions asked). Two fresh review agents, one per PR, each given only the diff, the PR text, the plan, `CLAUDE.md` and `decisions.md`, each with its own scratch Postgres 17.12. Nothing was pushed to a reviewed branch, nothing merged, no Neon, Vercel or hosting call. Knotwork is not deployed and holds synthetic data only. Decisions D-279 to D-284.
+
+- **#26: FAIL, 1 must-fix, fixed here (D-280).** The database guard held: the reviewer could not commit a designated
+  action without a proven actor, or act as the other partner, as an app-shaped, `app_sys`-shaped or partner login
+  (D-279 lists what was tried). The must-fix is a test: `seed-couple.test.ts` had stopped checking the order of the
+  store links, on a reason that did not hold (12 of 12 runs passed with the old assertion; the rows were 1 to 2 ms
+  apart). The assertion is back and the seed waits 5 ms between the two links.
+- **Also fixed here (D-281), each with a test:** the "guards on" structure check now judges each of the twelve
+  actions on its own declaration (before, only the last action in each file was really checked); the `connect-src`
+  comment says what the policy does not stop, and a test pins the header; `signRoute` offers Neon only on a host the
+  policy allows (`*.aws.neon.tech`).
+- **Recorded, not changed (D-282), yours:** #26's text claims more test coverage than there is, and "closes finding 1"
+  without "for raw SQL on the app's logins"; no browser test approves with a passkey (D-272 covers propose); the relay
+  route is offered to the page on less than the relay checks; a network failure reads "the database refused it"; four
+  denial-only routes left to raw SQL; the cap of 20 signatures against a large contingency branch.
+- **#27: PASS, 0 must-fix (D-283); no branch, the verdict is a comment on #27.** 441 concurrent interleavings, none
+  ending in a forbidden owner set; `main`'s trigger failed 51 of the same. Should-fixes recorded there: the `DROP
+  TRIGGER` is an exception to D-196's wording that no row named until D-283; applying the migration beside a busy
+  session deadlocks and the app's write is the one aborted (repeated here); a part-run needs finishing by hand.
+- **Merge order (D-284), from merging all four onto `main` at `b044f54` in a scratch tree:** #24 → this PR into #26 →
+  #26 → #27. **#22 is not merged:** #27 replaces it and it edits a migration that is on `main`; its open finding
+  (D-267, the pairing latch under row-level security) is repeated in D-284 so closing it loses nothing. #24 is not
+  superseded. Conflicts: `NEXT.md` only between #26 and #27 (keep both); `decisions.md` merges without a conflict and
+  then holds two different rows each for D-268 to D-272. Not renumbered here.
+- **Gate:** in the fix PR's body, per command.
+- **You:** (1) read D-280 and merge this PR into #26 if you agree. (2) Merge #24. (3) Merge #26, then #27 (both carry a
+  migration: yours). (4) Close #22 unmerged. (5) Renumber the doubled rows D-265 to D-272 once all are on `main`.
+  (6) Decide D-282 (a): reword #26's first line before merging, or leave it.
+
 ## ▶ Step 5 "guards on": built, draft PR open on `per-person-db/step-5-guards-on` (2026-12-05); Shane merges
 **Done on the branch (committed, pushed, not a PR yet):** migration `20261205000000_knotwork_proven_actor` (trigger
 `ConsentRequest_proven_actor`, SECURITY DEFINER, pinned; steps aside for the four CHECKs, D-266); `consent/signature.ts`
