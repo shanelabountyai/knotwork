@@ -431,8 +431,15 @@ describe('the lock migration (D-275, D-196)', () => {
     expect(code).toContain('CREATE TRIGGER "Membership_owner_freeze_locked" BEFORE INSERT OR UPDATE ON "Membership" FOR EACH ROW EXECUTE FUNCTION knotwork_owner_freeze_locked();');
     expect(code.match(/DROP /g)).toHaveLength(1);
     expect(code).toContain('DROP TRIGGER "Membership_owner_freeze" ON "Membership";');
-    // The new trigger exists before the old one goes: stopped half way, the table has both, never neither.
+    // The new trigger exists before the old one goes: the table is never without one.
     expect(code.indexOf('CREATE TRIGGER')).toBeLessThan(code.indexOf('DROP TRIGGER'));
+  });
+  it('takes the table lock first (D-286, D-287): no lock upgrade to deadlock on, and nothing runs outside a transaction', () => {
+    // First statement of the file. Without it, CREATE TRIGGER then DROP TRIGGER upgraded the lock and an app session that
+    // had read "Membership" and then wrote it was aborted (40P01). LOCK TABLE is refused outside a transaction block, so
+    // a statement-by-statement run stops here, before anything is created.
+    expect(code.startsWith('LOCK TABLE "Membership" IN ACCESS EXCLUSIVE MODE; CREATE FUNCTION knotwork_owner_freeze_locked()')).toBe(true);
+    expect(code.match(/LOCK TABLE/g)).toHaveLength(1);
   });
   it('the app\'s login may lock a membership row: FOR UPDATE needs UPDATE as well as INSERT, or no owner could be added (D-278)', async () => {
     const [r] = await db.$queryRaw<{ ok: boolean }[]>`SELECT has_table_privilege(current_user, '"Membership"', 'INSERT') AND has_table_privilege(current_user, '"Membership"', 'UPDATE') AS ok`;

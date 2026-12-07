@@ -1,5 +1,14 @@
 # NEXT
 
+## ▶ 2026-12-07: #27's four review should-fixes, fixed (branch `fix/owner-freeze-lock-migration`; Shane asked in this session)
+Decisions D-285 to D-287 (#26's branch holds D-279 to D-284). Nothing merged; it still has a migration, so Shane merges.
+- **D-285:** the migration's one `DROP TRIGGER` is named as Shane's exception to D-196.
+- **D-286:** `LOCK TABLE "Membership" IN ACCESS EXCLUSIVE MODE;` is now the first statement. Before it, an app session that had
+  read and then written `"Membership"` was aborted (`40P01`) while the migration ran; after it, both succeed (reproduced on 16.15).
+  This revises D-278 (S8), which said the migration would be the one rolled back.
+- **D-287:** a half-applied run can no longer happen (`LOCK TABLE` outside a transaction stops at line 1); the PR title now says D-275.
+- `main` (with #24) was merged into the branch: no conflicts.
+
 ## ▶ 2026-12-06: the owner-freeze lock as a new migration (branch `fix/owner-freeze-lock-migration`, draft PR, has a migration: Shane merges)
 Unattended scheduled run. Shane's decision is from chat on 2026-12-06 (D-275). No questions were asked. Nothing was pushed to #22, #24 or #26, nothing was merged, and no Neon, Vercel or hosting call was made. Knotwork is not deployed and holds synthetic data only. Decisions D-275 to D-278.
 

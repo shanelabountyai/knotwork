@@ -14,16 +14,28 @@
 -- two bodies equal apart from it). A new trigger, "Membership_owner_freeze_locked", fires it, and the old trigger
 -- "Membership_owner_freeze" is dropped here, so exactly one owner-freeze trigger is on "Membership".
 --
--- Order: the new trigger is created BEFORE the old one is dropped. Sent as one multi-statement query, the file runs
--- as one implicit transaction and no write sees neither or both; if it were ever run statement by statement and
--- stopped half way, the table would be left with both (each refuses the same writes) rather than with neither. DROP TRIGGER has no IF EXISTS: a database
--- that does not have the old trigger is not the one this was written for, and the migration stops.
+-- Order: the new trigger is created BEFORE the old one is dropped, so the table is never without one. DROP TRIGGER
+-- has no IF EXISTS: a database that does not have the old trigger is not the one this was written for, and it stops.
+--
+-- The table lock comes FIRST (D-286, from the review of #27). Without it, CREATE TRIGGER takes SHARE ROW EXCLUSIVE and
+-- DROP TRIGGER then upgrades to ACCESS EXCLUSIVE; beside an app session that has read "Membership" and then writes
+-- it, that deadlocks, and the app's write is the one aborted (40P01; reproduced). Taken up front, the migration
+-- waits for the app's transaction to finish, then runs. The cost is that writes to "Membership" wait for the
+-- migration's few statements.
+--
+-- One transaction or nothing (D-287). LOCK TABLE is refused outside a transaction block. Prisma sends the file as one
+-- multi-statement query, which Postgres runs as one implicit transaction, so the whole file applies or none of it
+-- does. Run statement by statement (psql -v ON_ERROR_STOP=1 -f, without -1), it stops at this first line, before
+-- anything is created, so a re-run starts clean. Plain psql -f without ON_ERROR_STOP would go on past the error and
+-- apply the rest outside a transaction: do not apply it that way. By hand: psql -1 -v ON_ERROR_STOP=1 -f.
 -- "Membership" has no other BEFORE trigger (Membership_pairing_latch is AFTER), so the new name changes no firing order.
 -- The old function stays, unattached. Consequence: inserting an owner row needs UPDATE on "Membership" as
 -- well as INSERT (FOR UPDATE); the app's logins hold both.
 -- Pinned search_path (D-209). Nothing here is in the Prisma schema. Hand-written (D-04).
 -- To undo: a new migration that creates "Membership_owner_freeze" on knotwork_owner_freeze() again and drops
 -- "Membership_owner_freeze_locked".
+
+LOCK TABLE "Membership" IN ACCESS EXCLUSIVE MODE;
 
 CREATE FUNCTION knotwork_owner_freeze_locked() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
