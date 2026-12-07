@@ -11,6 +11,12 @@ Live session with Shane. Decisions D-290 to D-292 (numbered after D-288 on `main
   `docs/knotwork/upstream/harness-time-limit.md`. The LinkedIn bracketed lines are cut. Shane asked for screenshots
   of every demo stop first; they were sent in the chat (24 images, 17 stops), not committed.
 - **You:** send the upstream request; then click through `docs/DEMO.md` yourself.
+
+## ▶ 2026-12-07 (latest): #26 and #27 merged, #22 closed (D-288)
+Step 5 ("guards on") and the owner-freeze lock migration are both on `main`. **Deploy the owner-freeze migration only while the app is quiet (D-278, S8).**
+**Next:** the owed items: the N2 second half on a Neon branch with `app_sys` (Shane runs it by hand; the commands are in #20); the P1 device rows before a real couple enrols (D-259); the two asks to saas-foundation (a configurable harness limit, D-262; the after-sign-in hook, DUX-2, D-201).
+**Open question for Shane:** #22's D-267, the pairing latch under row-level security. It was never decided.
+
 ## ▶ 2026-12-07: #27's four review should-fixes, fixed (branch `fix/owner-freeze-lock-migration`; Shane asked in this session)
 Decisions D-285 to D-287 (#26's branch holds D-279 to D-284). Nothing merged; it still has a migration, so Shane merges.
 - **D-285:** the migration's one `DROP TRIGGER` is named as Shane's exception to D-196.
