@@ -161,7 +161,7 @@ describe('rule 2: designated actions only through the consent module', () => {
     // The proposal is the life-admin actions file's; like the main one it never reaches the executor.
     const life = read('src/app/o/[org]/wedding/life/actions.ts').replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '');
     expect(life).not.toMatch(/consent\/execute|\bexecuteApproved\b|\.wedding\.update/);
-    expect(life).toMatch(/return propose\(tx, ctx, w, 'set_mode', \{ to: i\.to \}, summary\)/);
+    expect(life).toMatch(/return propose\(tx, ctx, w, 'set_mode', \{ to: i\.to \}, summary, \{ signedRequestId: i\.signed\[0\] \}\)/);
     // The database half: born in planning mode; the mode moves only with its own approved request for that mode.
     const sql = read('prisma/migrations/20261128000000_knotwork_phase5_life_admin/migration.sql');
     expect(sql).toContain('CREATE TRIGGER "Wedding_mode_guard" BEFORE INSERT OR UPDATE ON "Wedding"');
@@ -594,6 +594,7 @@ describe('a Postgres login per partner (plan PR #10, step 4): the app holds no p
   const strip = (text: string) => text.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '');
   const RELAY = 'src/lib/knotwork/signing/relay.ts';
   const ROUTE = 'src/app/o/[org]/wedding/signing/relay/route.ts';
+  const SIGN = 'src/lib/knotwork/signing/sign.ts';
 
   it('nothing in src/ creates, alters or drops a role, names the private schema or the provisioner, or reads an operator credential', () => {
     expect(filesWith(/\b(CREATE|ALTER|DROP)\s+(ROLE|USER)\b/i)).toEqual([]);
@@ -604,8 +605,14 @@ describe('a Postgres login per partner (plan PR #10, step 4): the app holds no p
     expect(filesWith(/\b(openSealed|importOperatorPrivateKey)\(/).filter((f) => f !== 'src/lib/knotwork/signing/crypto.ts')).toEqual([]);
   });
 
-  it('the only partner-login call in src/ is knotwork_sign, and only the relay makes it; the relay is the only file with a connection of its own', () => {
-    expect(filesWith(/knotwork_sign\b/)).toEqual([RELAY]);
+  it('the only partner-login call in src/ is knotwork_sign, made by the relay and by the browser; the relay is the only file with a connection of its own', () => {
+    // Two callers, the two routes of sign.ts: the localhost relay, and the browser straight to Neon (step 5, D-204).
+    expect(filesWith(/knotwork_sign\b/)).toEqual([RELAY, SIGN].sort());
+    const browser = read(SIGN); // not strip(): its URL has a "//" in it
+    expect(browser).not.toMatch(/from 'pg'|node:/); // the page's route opens no server connection
+    expect(browser).toContain('${partnerRoleName(userId)}:${password}@${host}'); // the login is the signed-in person's, given by the server
+    expect(browser).toContain('[r.action, orgId, r.requestId, r.digest]');
+    expect(browser).not.toMatch(/console\.|localStorage|sessionStorage|indexedDB/); // the password is not logged or kept
     expect(filesWith(/\bpg\.(Client|Pool)\b|from 'pg'/).filter((f) => !f.startsWith('src/core/') && !f.startsWith('src/modules/'))).toEqual([RELAY]);
     const text = strip(read(RELAY));
     // Allowed or not is decided before the body (the password) is read, and the login and workspace never come from the body.
@@ -642,9 +649,60 @@ describe('a Postgres login per partner (plan PR #10, step 4): the app holds no p
     expect(panel).toMatch(/p\.keyMode === 'dev' && LOCAL_HOSTS\.includes\(window\.location\.hostname\) \? DEV_OPERATOR_PUBLIC_KEY : null/);
   });
 
-  it('nothing is required yet: no designated action asks for a signature, and the consent module is unchanged by this step', () => {
-    for (const f of ['src/lib/knotwork/consent/store.ts', 'src/lib/knotwork/consent/execute.ts', 'src/lib/knotwork/consent/machine.ts', 'src/app/o/[org]/wedding/actions.ts']) expect(read(f), f).not.toMatch(/knotwork_sign|request_digest|signing\/|signingDevice|passkey/i);
-    const migrations = globSync('prisma/migrations/*/migration.sql', { cwd: ROOT }).map(read).join('\n').replace(/--[^\n]*/g, '');
-    expect(migrations).not.toMatch(/ConsentRequest_proven_actor/); // plan step 5, after the hosting spikes (D-217)
+  // Step 5 (D-265) replaces step 4's "nothing is required yet": the trigger is on, and every designated action asks.
+  it('guards on: the trigger requires a signature, and every designated action goes through prepare, sign, commit', () => {
+    const sql = read('prisma/migrations/20261205000000_knotwork_proven_actor/migration.sql').replace(/--[^\n]*/g, '');
+    expect(sql).toContain('CREATE TRIGGER "ConsentRequest_proven_actor" BEFORE INSERT OR UPDATE ON "ConsentRequest"');
+    expect(sql).toMatch(/CREATE FUNCTION knotwork_request_proven_actor\(\) RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER\s+SET search_path = pg_catalog, public, pg_temp/);
+    expect(sql).not.toMatch(/CREATE OR REPLACE|DROP /); // D-196: nothing old is replaced
+    const entry: [string, string][] = [
+      ...['proposeDateMove', 'addExpense', 'payVendorPayment', 'proposeBooking', 'proposeContract', 'approveRequest', 'declineRequest', 'withdrawRequest', 'proposeSettings'].map((n) => ['src/app/o/[org]/wedding/actions.ts', n] as [string, string]),
+      ['src/app/o/[org]/wedding/guests/actions.ts', 'proposeGuestRemoval'], ['src/app/o/[org]/wedding/life/actions.ts', 'proposeMode'], ['src/app/o/[org]/wedding/contingency/actions.ts', 'executeContingencyBranch'],
+    ];
+    // Each action is judged on ITS OWN declaration: the text from `export const <name> = orgAction(` up to the next
+    // `= orgAction(`. (The review of PR #26, D-281: one pattern over the whole file ran on from an unguarded action to
+    // the next action's guard, so only the last action of each file was really checked.)
+    const declared = (text: string, n: string) => {
+      const from = text.indexOf(`export const ${n} = orgAction(`);
+      if (from < 0) return '';
+      const next = text.indexOf('= orgAction(', from + `export const ${n} = orgAction(`.length);
+      return text.slice(from, next < 0 ? undefined : next);
+    };
+    const guarded = (text: string, n: string) => /^export const \w+ = orgAction\([^]*?\.\.\.signedField \}\),\s*async \(ctx, i\) => signable\(/.test(declared(text, n));
+    for (const [f, n] of entry) {
+      const text = read(f);
+      expect(guarded(text, n), `${f}#${n}`).toBe(true);
+      // ... and the check can fail: the same file with THIS action's schema and wrapper stripped of the guard.
+      const own = declared(text, n);
+      const bare = own.replace(/,?\s*\.\.\.signedField \}\)/, ' })').replace(/=> signable\(/, '=> (');
+      expect(bare, `${f}#${n}: the guard was not found to strip`).not.toBe(own);
+      expect(guarded(text.replace(own, bare), n), `${f}#${n} without its guard`).toBe(false);
+    }
+    // Every call that writes a request or a decision passes the signed id on (eleven sites, the plan's eight and three).
+    const calls = ['src/app/o/[org]/wedding/actions.ts', 'src/app/o/[org]/wedding/guests/actions.ts', 'src/app/o/[org]/wedding/life/actions.ts', 'src/lib/knotwork/contingency/store.ts']
+      .flatMap((f) => [...read(f).matchAll(/\b(?:propose|decide)\(tx,[^;]*?\);/g)].map((m) => [f, m[0]] as const));
+    expect(calls).toHaveLength(11);
+    for (const [f, l] of calls) expect(l, f).toMatch(/signedRequestId/);
+    // The store asks before it writes, and the executor and the state machine know nothing of signatures.
+    expect(read('src/lib/knotwork/consent/store.ts')).toMatch(/throw new NeedsSignature\(\[sign\]\);[^]*?tx\.consentRequest\.create/);
+    for (const f of ['src/lib/knotwork/consent/execute.ts', 'src/lib/knotwork/consent/machine.ts']) expect(read(f), f).not.toMatch(/knotwork_sign|request_digest|signing\/|NeedsSignature|passkey/i);
+  });
+
+  // The review of PR #26 (D-281): nothing pinned `connect-src`, and the page was offered the Neon route on hosts the
+  // policy does not allow. The policy is read from the config itself, and sign.ts must agree with it.
+  it('connect-src names this app and Neon\'s AWS hosts only, and the page is sent to Neon only where that allows', async () => {
+    const config = (await import('../../next.config')).default;
+    const all = (await config.headers!()).find((h) => h.source === '/:path*')!;
+    const csp = all.headers.find((h) => h.key === 'Content-Security-Policy')!.value;
+    const directives = Object.fromEntries(csp.split(';').map((d) => d.trim().split(/\s+/)).map(([name, ...v]) => [name!, v]));
+    expect(directives).toEqual({ 'frame-ancestors': ["'none'"], 'connect-src': ["'self'", 'https://*.aws.neon.tech'] });
+    const { signRoute } = await import('@/lib/knotwork/signing/sign');
+    const allowed = (host: string) => host.endsWith('.aws.neon.tech'); // what `https://*.aws.neon.tech` matches
+    for (const host of ['ep-a-b-123.us-east-2.aws.neon.tech', 'ep-a-b-123-pooler.eu-central-1.aws.neon.tech', 'ep-a-b-123.eastus2.azure.neon.tech', 'console.neon.tech', 'aws.neon.tech', 'db.example.com']) {
+      const route = signRoute(`postgresql://app_rw:x@${host}/k`, { VERCEL: '1' }, 'w');
+      expect(route?.via === 'neon', host).toBe(allowed(host));
+      // the driver calls `api.` + the rest of the host (D-258), which the same pattern must cover
+      if (route?.via === 'neon') expect(allowed(route.host.replace(/^[^.]+/, 'api')), host).toBe(true);
+    }
   });
 });

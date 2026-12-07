@@ -6,7 +6,9 @@ import { db } from '@/core/db'; // importing it is what refuses a cloud database
 import { withOrg, type Tx } from '@/core/db/rls';
 import { createExpense, takeSnapshot } from '@/lib/knotwork/budget-store';
 import { logChange } from '@/lib/knotwork/changelog';
+import { NeedsSignature, type SignRequest } from '@/lib/knotwork/consent/signature';
 import { decide, propose } from '@/lib/knotwork/consent/store';
+import { DEMO_PARTNER_PASSWORDS, partnerRoleName } from '@/lib/knotwork/signing/roles';
 import { requireWedding } from '@/lib/knotwork/context';
 import { addDays, dbOfDay, todayIn, type Day } from '@/lib/knotwork/days';
 import { addFunder, addPledge, allocate, linkFunder, receive } from '@/lib/knotwork/funding/store';
@@ -52,19 +54,18 @@ export const COUPLE = {
   hazel: { email: 'hazel@knotwork.demo.test', name: 'Hazel Vale' },
 } as const;
 
-type Ctx = { orgId: string; userId: string; role: 'owner' };
+type Ctx = { orgId: string; userId: string; role: 'owner'; email: string };
 
 /**
  * The demo partners' database logins (owner decision Q7; plan PR #10, section 4): public passwords, each login good
  * for its own demo workspace only. Creating a role needs more than the app's login has, so this uses the
  * provisioner's URL when the operator supplies one, else the migration URL (the owner: a laptop's .env.local, CI).
- * With neither (a deployed app's own environment has neither) the seed still completes and says the logins were not
- * made; the operator then runs the seed with the provisioner's URL set. Nothing needs these logins until the guards
- * are switched on (plan step 5).
+ * With neither (a deployed app's own environment has neither) the seed stops: since the guards are on (plan step 5,
+ * D-265) the seed's own two-key rows need these logins to sign, so it cannot complete without them.
  */
 async function demoLogins(orgId: string, partners: { id: string; email: string }[]): Promise<string> {
   const url = process.env.KNOTWORK_PROVISIONER_URL || process.env.DIRECT_URL;
-  if (!url) return 'signing logins: NOT made (no KNOTWORK_PROVISIONER_URL or DIRECT_URL): run the seed again with one of them set';
+  if (!url) throw new Error('seed: the demo partners\' signing logins cannot be made (no KNOTWORK_PROVISIONER_URL or DIRECT_URL): run the seed again with one of them set');
   const { default: pg } = await import('pg');
   const c = new pg.Client({ connectionString: url });
   await c.connect();
@@ -82,10 +83,43 @@ async function user(p: { email: string; name: string }, mfa: boolean) {
   return db.user.upsert({ where: { email: p.email }, create: { email: p.email, ...data }, update: data });
 }
 
+/**
+ * A demo partner signs, as their own database login with its public password (Q7): what /demo's page does in the
+ * browser. The connection is the app's database host with the partner's login; the signature commits on its own.
+ */
+async function signAsDemo(who: Ctx, s: SignRequest) {
+  const password = DEMO_PARTNER_PASSWORDS[who.email];
+  if (!password) throw new Error(`seed: ${who.email} has no public demo login`);
+  const url = new URL(process.env.DATABASE_URL!);
+  url.username = partnerRoleName(who.userId);
+  url.password = password;
+  url.search = '';
+  const { default: pg } = await import('pg');
+  const c = new pg.Client({ connectionString: url.toString() });
+  await c.connect();
+  try {
+    await c.query('SELECT knotwork_sign($1, $2, $3, $4)', [s.action, who.orgId, s.requestId, s.digest]);
+  } finally {
+    await c.end();
+  }
+}
+
+/** Prepare, sign, commit (D-265), inside the seed's own transaction: the prepare call writes nothing. */
+async function signed<T>(who: Ctx, run: (signedRequestId?: string) => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (e) {
+    if (!(e instanceof NeedsSignature)) throw e;
+    for (const s of e.sign) await signAsDemo(who, s);
+    return run(e.sign[0]!.requestId);
+  }
+}
+
 /** Juniper proposes, Rowan approves: the same two functions the actions use, so the seeded rows are real two-key rows. */
 async function twoKey(tx: Tx, a: Ctx, b: Ctx, kind: Parameters<typeof propose>[3], payload: Parameters<typeof propose>[4], summary: string) {
-  const r = await propose(tx, a, await requireWedding(tx, a), kind, payload, summary);
-  const d = await decide(tx, b, r.id, 'approve');
+  const w = await requireWedding(tx, a);
+  const r = await signed(a, (signedRequestId) => propose(tx, a, w, kind, payload, summary, { signedRequestId }));
+  const d = await signed(b, (signedRequestId) => decide(tx, b, r.id, 'approve', { signedRequestId }));
   if (!d.ok) throw new Error(`seed: ${summary}: ${d.message}`);
 }
 
@@ -101,8 +135,9 @@ export async function seedCouple(opts: { today?: Day } = {}): Promise<string[]> 
     await tx.org.create({ data: { id: orgId, slug: COUPLE.slug, name: COUPLE.name } });
     await tx.membership.createMany({ data: [{ orgId, userId: juniper.id, role: 'owner' }, { orgId, userId: rowan.id, role: 'owner' }, { orgId, userId: maple.id, role: 'member' }, { orgId, userId: hazel.id, role: 'member' }] });
   });
-  const a: Ctx = { orgId, userId: juniper.id, role: 'owner' };
-  const b: Ctx = { orgId, userId: rowan.id, role: 'owner' };
+  const a: Ctx = { orgId, userId: juniper.id, role: 'owner', email: juniper.email };
+  const b: Ctx = { orgId, userId: rowan.id, role: 'owner', email: rowan.email };
+  const logins = await demoLogins(orgId, [juniper, rowan]); // before the first two-key row: each one is signed
 
   await withOrg({ orgId }, (tx) => createWedding(tx, a, { title: COUPLE.name, date, timeZone: COUPLE.timeZone }));
 
@@ -242,6 +277,10 @@ export async function seedCouple(opts: { today?: Day } = {}): Promise<string[]> 
   // reads "2 unthanked > 3 weeks"), and a framed print from Uncle Bram, thanked.
   await withOrg({ orgId }, async (tx) => {
     const skillet = await addLink(tx, a, { title: 'Cast-iron skillet', store: 'Example Kitchen Co.', url: 'https://www.example.com/skillet', priceCents: 4_500, quantityWanted: 2 });
+    // The gifts page lists links by "createdAt", then id (registry/store.ts, loadLinks). "createdAt" is stamped to the
+    // millisecond and the id is random, so two links made in the same millisecond come out in either order. The seed
+    // waits a few milliseconds so the skillet is always first (D-280; the review of PR #26).
+    await new Promise((done) => setTimeout(done, 5));
     await addLink(tx, b, { title: 'Linen napkins', store: 'Example Linens', url: 'https://shop.example.net/napkins', priceCents: null, quantityWanted: 1 });
     const household = async (name: string) => (await tx.household.findFirstOrThrow({ where: { orgId, name }, select: { id: true } })).id;
     const bought = await claim(tx, orgId, await household('The Ashbys'), skillet.id, 1);
@@ -315,7 +354,7 @@ export async function seedCouple(opts: { today?: Day } = {}): Promise<string[]> 
     `${COUPLE.rowan.email}  owner (partner)  (TOTP)`,
     `${COUPLE.maple.email}  member (helper: sees the budget)`,
     `${COUPLE.hazel.email}  member (helper: a funder, sees only her own pledge)`,
-    await demoLogins(orgId, [juniper, rowan]),
+    logins,
   ];
 }
 
@@ -345,8 +384,9 @@ export async function seedLifeCouple(opts: { today?: Day } = {}): Promise<string
     await tx.org.create({ data: { id: orgId, slug: LIFE_COUPLE.slug, name: LIFE_COUPLE.name } });
     await tx.membership.createMany({ data: [{ orgId, userId: sage.id, role: 'owner' }, { orgId, userId: wren.id, role: 'owner' }, { orgId, userId: ivy.id, role: 'member' }] });
   });
-  const a: Ctx = { orgId, userId: sage.id, role: 'owner' };
-  const b: Ctx = { orgId, userId: wren.id, role: 'owner' };
+  const a: Ctx = { orgId, userId: sage.id, role: 'owner', email: sage.email };
+  const b: Ctx = { orgId, userId: wren.id, role: 'owner', email: wren.email };
+  const logins = await demoLogins(orgId, [sage, wren]); // before the first two-key row: each one is signed
   await withOrg({ orgId }, (tx) => createWedding(tx, a, { title: LIFE_COUPLE.name, date, timeZone: LIFE_COUPLE.timeZone }));
   await withOrg({ orgId }, async (tx) => {
     const row = await tx.vendor.create({ data: { orgId, name: 'Old Mill Hall', category: 'venue' } });
@@ -366,7 +406,7 @@ export async function seedLifeCouple(opts: { today?: Day } = {}): Promise<string
     `${LIFE_COUPLE.sage.email}  owner (partner)  (TOTP)`,
     `${LIFE_COUPLE.wren.email}  owner (partner)  (TOTP)`,
     `${LIFE_COUPLE.ivy.email}  member (helper: moderates the photos)`,
-    await demoLogins(orgId, [sage, wren]),
+    logins,
   ];
 }
 

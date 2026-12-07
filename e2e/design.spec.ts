@@ -1,5 +1,5 @@
-import { execSync } from 'node:child_process';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { seedCouple } from './seed';
 import pg from 'pg';
 
 // The design pass (docs/DESIGN_SYSTEM.md, docs/design/HANDOFF.md): the current tab is marked, the skip link reaches the
@@ -19,7 +19,7 @@ const sideways = (page: Page) => page.evaluate(() => document.documentElement.sc
 test.describe.configure({ mode: 'serial' });
 test.beforeAll(async () => {
   await db.query('DELETE FROM "RateLimit"'); // the server sees every local run as one IP
-  execSync('npm run seed:couple:test');
+  seedCouple();
 });
 test.afterAll(() => db.end());
 

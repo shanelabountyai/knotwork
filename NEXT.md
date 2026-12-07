@@ -22,6 +22,83 @@ Unattended scheduled run. Shane's decision is from chat on 2026-12-06 (D-275). N
   later renumbers. #22's D-267 (the pairing latch under row-level security) is still Shane's call. #22 is superseded for its migration edit, but not closed.
 - **You:** merge this PR (it has a migration). Close #22 once you agree it is replaced. Deploy the migration when the app is quiet (D-278, S8).
 
+## ▶ 2026-12-06 (latest): independent pre-merge review of PR #26, verdict FAIL, 1 must-fix fixed (branch `review-fix/pr-26`, draft PR into `per-person-db/step-5-guards-on`, not merged); and of PR #27, verdict PASS
+Unattended scheduled run (Shane's stored task; no questions asked). Two fresh review agents, one per PR, each given only the diff, the PR text, the plan, `CLAUDE.md` and `decisions.md`, each with its own scratch Postgres 17.12. Nothing was pushed to a reviewed branch, nothing merged, no Neon, Vercel or hosting call. Knotwork is not deployed and holds synthetic data only. Decisions D-279 to D-284.
+
+- **#26: FAIL, 1 must-fix, fixed here (D-280).** The database guard held: the reviewer could not commit a designated
+  action without a proven actor, or act as the other partner, as an app-shaped, `app_sys`-shaped or partner login
+  (D-279 lists what was tried). The must-fix is a test: `seed-couple.test.ts` had stopped checking the order of the
+  store links, on a reason that did not hold (12 of 12 runs passed with the old assertion; the rows were 1 to 2 ms
+  apart). The assertion is back and the seed waits 5 ms between the two links.
+- **Also fixed here (D-281), each with a test:** the "guards on" structure check now judges each of the twelve
+  actions on its own declaration (before, only the last action in each file was really checked); the `connect-src`
+  comment says what the policy does not stop, and a test pins the header; `signRoute` offers Neon only on a host the
+  policy allows (`*.aws.neon.tech`).
+- **Recorded, not changed (D-282), yours:** #26's text claims more test coverage than there is, and "closes finding 1"
+  without "for raw SQL on the app's logins"; no browser test approves with a passkey (D-272 covers propose); the relay
+  route is offered to the page on less than the relay checks; a network failure reads "the database refused it"; four
+  denial-only routes left to raw SQL; the cap of 20 signatures against a large contingency branch.
+- **#27: PASS, 0 must-fix (D-283); no branch, the verdict is a comment on #27.** 441 concurrent interleavings, none
+  ending in a forbidden owner set; `main`'s trigger failed 51 of the same. Should-fixes recorded there: the `DROP
+  TRIGGER` is an exception to D-196's wording that no row named until D-283; applying the migration beside a busy
+  session deadlocks and the app's write is the one aborted (repeated here); a part-run needs finishing by hand.
+- **Merge order (D-284), from merging all four onto `main` at `b044f54` in a scratch tree:** #24 → this PR into #26 →
+  #26 → #27. **#22 is not merged:** #27 replaces it and it edits a migration that is on `main`; its open finding
+  (D-267, the pairing latch under row-level security) is repeated in D-284 so closing it loses nothing. #24 is not
+  superseded. Conflicts: `NEXT.md` only between #26 and #27 (keep both); `decisions.md` merges without a conflict and
+  then holds two different rows each for D-268 to D-272. Not renumbered here.
+- **Gate:** in the fix PR's body, per command. Not run here: `foundation:drift` (the template tag is not in this
+  clone), `foundation:check-modules` (no `rsync`), the Playwright suite, anything against Neon. CI decides.
+- **You:** (1) read D-280 and merge this PR into #26 if you agree. (2) Merge #24. (3) Merge #26, then #27 (both carry a
+  migration: yours). (4) Close #22 unmerged. (5) Renumber the doubled rows (D-268 to D-272, two each) once all are on `main`.
+  (6) Decide D-282 (a): reword #26's first line before merging, or leave it.
+
+## ▶ Step 5 "guards on": built, draft PR open on `per-person-db/step-5-guards-on` (2026-12-05); Shane merges
+**Done on the branch (committed, pushed, not a PR yet):** migration `20261205000000_knotwork_proven_actor` (trigger
+`ConsentRequest_proven_actor`, SECURITY DEFINER, pinned; steps aside for the four CHECKs, D-266); `consent/signature.ts`
+(`NeedsSignature`, `signable`, `signedField`, `digestOf`); `propose`/`decide` prepare before writing; all twelve
+designated entry points take `signed[]` and answer `{ sign: [...] }` first (D-265); contingency collects several;
+`seed:couple` signs as the demo logins (D-268); tests sign through `tests/knotwork/setup-sign.ts` + `signing-logins.ts`
+(D-267); harness row fixed; structure test now asserts "guards on". Invariants harness green; structure green.
+**Last full unit run (before the fixes after it):** 34 fails; fixed since: invariants (8), structure (2), pure-helpers,
+seed-couple, partner-logins demo (2), guard-search-path definer list.
+**Left, in order:**
+1. ~~Tests that forge requests by raw SQL~~ **done** (2026-12-05): `proposed()` + `signRow()` in `signing-logins.ts`;
+   solo's helper-proposed row is now refused at birth (asserted), and the proposer check is kept with a since-removed
+   partner's request; guard-d172's "NOT closed, D-190" test is now attacks 1 to 4, and fails with the trigger off.
+   Full run: 1724 passed, 6 failed = the five pg_hba ones below + the template harness at its fixed 180 s (alone it
+   passes in 158.6 s, inside D-214's 132-157 s on `main`: D-262, not this step).
+2. **Five fails are this laptop, not the code:** local Postgres `pg_hba.conf` is `trust`, so wrong passwords log in
+   (`partner-logins-db` enrol + reset + demo public password, `runtime-roles`, `signing-db` relay wrong-password). CI uses passwords. Do not
+   edit pg_hba (shared by every project); say so in the PR.
+3. ~~New `tests/knotwork/proven-actor.test.ts`~~ **done** (2026-12-05): attacks 1, 2, 3a/b, 7a-e, 8, 15a/b (demo user and another workspace's partner), unsigned decline and withdraw, each as app_rw- and app_sys-shaped, each going through with the trigger off; legitimate paths: two keys by SQL, signed decline/withdraw, unsigned expiry, retry after rollback, attack 16, approval after the proposer left, the unsigned first answer writes nothing. 49/49. Attacks 5, 6, 9-14 already live in partner-logins-db, owner-freeze, guard-search-path, runtime-roles (header of the file says where). `proposed()` now keeps `kind` literal (`const T`), which fixed 4 typecheck errors on the branch. Original item: the plan's 16 attacks (section 7, "Tests"), as `app_rw`-shaped and
+   `app_sys`-shaped (`appShaped()` in `signing.ts`), each failing with the trigger off (D-197's method), plus the
+   legitimate paths (retry inside the window after an execution refusal; approval after the proposer left).
+4. ~~The browser~~ **done** (2026-12-05, D-269 to D-271): `SignedForm` on the 13 forms; `signing/sign.ts` (relay or Neon, driver 1.2.2 pinned); `connect-src`; structure test names the second caller. e2e knotwork + headers 8/8 (demo partners auto-sign via the relay). Neon route not run against Neon. Original item: a client form wrapper for the twelve actions: on `{ sign }`, passkey → PRF → unwrap K (reuse
+   `signing/passkey.ts`, `crypto.ts`, the Signing panel's code) → relay locally (`signing/relay` route, op `sign`) or
+   Neon directly (`@neondatabase/serverless`, D-258: shared regional `api.<region>.aws.neon.tech` host; wrong password
+   = HTTP 400 no SQLSTATE; no retry on connection limit) → resubmit with `signed[]`. Demo users: public password, no
+   passkey (plan section 4). `connect-src` in `next.config.ts` (say in the PR that the shared host can't be narrowed).
+5. ~~e2e~~ **done** (2026-12-05, D-272): one passkey test in `e2e/signing.spec.ts` (Pat proposes a date move:
+   prepare writes nothing, "Confirm with your passkey" signs via the relay, Pat's `propose` signature is used; Sam,
+   no device, gets "this account has none" and nothing changes). The demo-partner specs already go through
+   `SignedForm`: contingency-namechange, design, lifeadmin, productionize, secrecy, photos, guests, gifts, demo 35/35;
+   signing 5/5.
+6. ~~Docs and gate~~ **done** (2026-12-05): CLAUDE.md rule 2, `PRODUCTIONIZE.md`, D-272. Two regressions from item 4
+   found by the full unit run and fixed: `tests/knotwork/render.ts` now uses `prerender` (an async `SignedForm` inside
+   a page broke `renderToStaticMarkup`: secrecy-db, lifeadmin-db and others), and `signing/sign.ts` is on the pure list.
+   Gate: lint, typecheck, drift (clean against v1.7.0, tag fetched from GitHub), check-modules, pytest 132; unit 1775
+   passed, 6 failed = the five pg_hba ones above + pure-helpers (fixed after, 88/88); e2e: the 10 specs above, not the
+   full sweep (CI).
+
+**PR #26, CI all green at `010432c`** after three fixes (details in the PR): owner connection reused in
+`signing-logins.ts` (the harness ran 194 s against its 180 s limit; now 119-156 s, faster than `main`); the seed gets
+`TEST_OWNER_URL` as its provisioner on the shipped leg (`seed-couple.test.ts`, `e2e/seed.ts`); the seed-couple link
+order flake (older than this branch).
+
+**Next:** Shane reviews and merges PR #26 (it has a migration: never the nightly loop). Then the owed items in
+the section below (N2 second half on a Neon branch; P1 device rows; the two saas-foundation asks).
+
 ## ▶ NEXT ITEM: per-person database logins, step 5, "guards on" (D-217, D-258)
 State on `main` (2026-12-05): the plan (#10) and steps 2, 3, 4 and 6 (#17 to #20) are merged; the spikes passed on Neon
 (D-256); the throwaway Neon project is deleted. **Step 5 is the next build:** the trigger `ConsentRequest_proven_actor`

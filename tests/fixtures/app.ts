@@ -1,5 +1,6 @@
 import { now } from '@/core/clock';
 import { dbSystem as db } from '@/core/db/system';
+import { signNew } from '../knotwork/signing-logins';
 
 // CLONE-OWNED. The INV-01..04 harness seeds these rows in both fixture orgs, so it can drive
 // actions whose inputs use ref('<model>') for the clone's own tables. Return { model: id } for
@@ -23,10 +24,13 @@ export async function seedApp(org: { orgId: string; userId: string }, key: 'a' |
   const payment = await db.vendorPayment.create({ data: { id: id(key, 11), orgId, vendorId: vendor.id, label: 'Deposit', amountCents: 100, dueDaysBefore: 30, taskId: payTask.id } });
   const flag = await db.vendorFlag.create({ data: { id: id(key, 12), orgId, vendorId: vendor.id, reason: 'scope_changed', detail: { changes: [] } } });
   const brief = await db.vendorBrief.create({ data: { id: id(key, 13), orgId, vendorId: vendor.id, version: 1, body: 'harness brief', inputsHash: '0000000000000000' } });
-  // A pending request from someone other than the harness actor, so the actor holds the second key.
-  const request = await db.consentRequest.create({
-    data: { id: id(key, 14), orgId, kind: 'book_vendor', payload: { vendorId: vendor.id }, summary: `Book harness vendor ${key}`, proposerId: id(key, 99), proposedAt: now(), expiresAt: new Date(now().getTime() + 86_400_000) },
-  });
+  // A pending request from someone other than the harness actor, so the actor holds the second key: the org's other
+  // owner where there is one (the action harness seeds two), else the actor. Its proposer signs it first, as their own
+  // database login (step 5, D-265): the database refuses a request nobody signed.
+  const other = await db.membership.findFirst({ where: { orgId, role: 'owner', NOT: { userId: org.userId } }, select: { userId: true } });
+  const ask = { id: id(key, 14), orgId, kind: 'book_vendor' as const, payload: { vendorId: vendor.id }, summary: `Book harness vendor ${key}`, proposerId: other?.userId ?? org.userId };
+  await signNew(ask);
+  const request = await db.consentRequest.create({ data: { ...ask, proposedAt: now(), expiresAt: new Date(now().getTime() + 86_400_000) } });
   const grant = await db.helperGrant.create({ data: { id: id(key, 15), orgId, userId: org.userId, scope: 'budget_view' } });
   // Phase 2: one row in each of the seven guest tables. The household is queued (never invited), so the harness can
   // drive every guest action without a cap or an RSVP link in the way.

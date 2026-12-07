@@ -12,6 +12,7 @@ import { contingencyWorld, seenFor } from '@/lib/knotwork/secrecy/views';
 import { NoWedding, stateText, WeddingNav } from '../../bits';
 import { nameOf, view } from '../../view';
 import { executeContingencyBranch, removeContingencyPlan, tickContingencyItem, updateContingencyPlan } from '../actions';
+import { SignedForm } from '../../signed-form';
 
 export const metadata = { title: 'Contingency plan' };
 
@@ -107,12 +108,12 @@ export default async function Plan({ params, searchParams }: { params: Promise<{
           {preview.problems.length > 0 && (
             <ul aria-label="Problems">{preview.problems.map((p, i) => <li key={i}>{p}</li>)}</ul>
           )}
-          <ActionForm action={executeContingencyBranch.bind(null, ctx.slug)}>
+          <SignedForm ctx={ctx} action={executeContingencyBranch.bind(null, ctx.slug)}>
             <input type="hidden" name="id" value={plan.id} />
             <input type="hidden" name="path" value={showPath(path)} />
             <input type="hidden" name="fingerprint" value={preview.fingerprint} />
             <button type="submit">Put this into action</button>
-          </ActionForm>
+          </SignedForm>
         </section>
       )}
 

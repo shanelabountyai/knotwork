@@ -10,6 +10,7 @@ import { addCategory, addExpense, takeBudgetSnapshot, updateCategory } from '../
 import { HiddenText, MineNote, NoWedding, PrivacySelect, privacyValue, WeddingNav } from '../bits';
 import { setCategoryPrivacy, setExpensePrivacy } from '../privacy/actions';
 import { nameOf, partnerName, view } from '../view';
+import { SignedForm } from '../signed-form';
 
 export const metadata = { title: 'Budget' };
 
@@ -87,7 +88,7 @@ export default async function Budget({ params }: { params: Promise<{ org: string
           <div className="card">
           <h2>Record a spend</h2>
           <p>A spend over {usd(v.wedding.spendThresholdCents)} is not recorded here: it goes to your partner for approval first, so it cannot be private, and proposing it reveals a private category or vendor it names.</p>
-          <ActionForm action={bind(addExpense)}>
+          <SignedForm ctx={ctx} action={bind(addExpense)}>
             <label>Category <select name="categoryId" required aria-label="Spend category">{b.categoryOptions.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
             <label>Vendor <select name="vendorId" aria-label="Spend vendor"><option value="">none</option>{b.vendorOptions.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
             <label>What it was for <input name="description" required maxLength={200} /></label>
@@ -95,7 +96,7 @@ export default async function Budget({ params }: { params: Promise<{ org: string
             <label>Paid on <input name="paidOn" type="date" /></label>
             {partner && <PrivacySelect />}
             <button type="submit">Record spend</button>
-          </ActionForm>
+          </SignedForm>
           <Keys state="none" partner={partnerName(v, ctx.userId)} />
           </div>
           <div className="card">

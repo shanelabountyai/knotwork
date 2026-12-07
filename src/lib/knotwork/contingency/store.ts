@@ -19,6 +19,7 @@ import type { Prisma } from '@/generated/prisma/client';
 import { createExpense } from '../budget-store';
 import { logChange } from '../changelog';
 import { propose } from '../consent/store';
+import { NeedsSignature, type SignRequest } from '../consent/signature';
 import { requireWedding, todayOf } from '../context';
 import { dayOfDb, dbOfDay, showDay } from '../days';
 import { usd } from '../money';
@@ -87,7 +88,7 @@ export const previewFor = (tree: Tree, path: readonly number[], world: World): P
  * Executes the branch at `path`, exactly as previewed. `world` is read after the wedding lock is taken, so it is the
  * world the writes below see. Returns what it did.
  */
-export async function executeBranch(tx: Tx, ctx: Ctx, input: { id: string; path: number[]; fingerprint: string }, world: () => Promise<World>) {
+export async function executeBranch(tx: Tx, ctx: Ctx, input: { id: string; path: number[]; fingerprint: string; signed?: string[] }, world: () => Promise<World>) {
   await lockWedding(tx, ctx.orgId);
   await tx.$queryRaw`SELECT 1 FROM "ContingencyPlan" WHERE id = ${input.id}::uuid AND "orgId" = ${ctx.orgId}::uuid FOR UPDATE`;
   const plan = await tx.contingencyPlan.findFirstOrThrow({ where: { id: input.id, ...inOrg(ctx) }, include: { run: { select: { executedAt: true } } } });
@@ -113,17 +114,21 @@ export async function executeBranch(tx: Tx, ctx: Ctx, input: { id: string; path:
   }
 
   // Spends: recorded at or under the threshold; over it, proposed (rule 2). Never executed here.
+  // Each proposal needs the partner's signature (D-265): with none sent, every one is collected and asked for at once.
   const expenses: string[] = [];
   const requests: string[] = [];
+  const signed = input.signed ?? [];
+  const prepared: SignRequest[] = [];
   for (const s of preview.spends) {
     const input = { categoryId: s.categoryId!, vendorId: null, description: s.description, amountCents: s.amountCents, paidOn: today, paymentId: null };
     if (!s.designated) {
       expenses.push((await createExpense(tx, ctx, wedding, input, null)).id);
       continue;
     }
-    const r = await propose(tx, ctx, wedding, 'spend', input, `Spend ${usd(s.amountCents)}: ${s.description} (${s.category}), from the plan "${plan.title}"`);
+    const r = await propose(tx, ctx, wedding, 'spend', input, `Spend ${usd(s.amountCents)}: ${s.description} (${s.category}), from the plan "${plan.title}"`, { signedRequestId: signed[requests.length], prepared: signed.length ? undefined : prepared });
     requests.push(r.id);
   }
+  if (prepared.length) throw new NeedsSignature(prepared);
 
   const run = await tx.contingencyRun.create({
     data: { orgId: ctx.orgId, planId: plan.id, path: input.path, leaf: preview.leaf.key, fingerprint: preview.fingerprint, result: { tasks: [...taskIds.values()], expenses, requests }, executedById: ctx.userId },
