@@ -1,5 +1,12 @@
 # NEXT
 
+## ▶ 2026-12-07 (latest): D-267 closed by a new migration (D-289; branch `fix/d-267-pairing-latch-rls`, PR has a migration: Shane merges)
+- **Built:** `20261207000000_knotwork_pairing_latch_pinned`. The latch now runs with `app.org_id` set to the new row's workspace and puts the caller's value back afterwards. The trigger keeps its name.
+- **Not the definer version Shane picked:** FORCE RLS binds the owner too, so it would have passed here (superuser) and stayed open on Neon. D-289 says so.
+- **Test:** `owner-freeze.test.ts` "D-267, D-289" fails with the old function re-attached and passes with the new one. owner-freeze + solo: 46/46. Lint and typecheck pass. The full sweep is left to CI.
+- **You:** merge the PR (it has a migration). Deploy it while the app is quiet (it takes `LOCK TABLE "Membership"`, as D-286).
+**Next after that:** the owed items below (N2 second half, the P1 device rows, the two upstream asks).
+
 ## ▶ 2026-12-07 (latest): #26 and #27 merged, #22 closed (D-288)
 Step 5 ("guards on") and the owner-freeze lock migration are both on `main`. **Deploy the owner-freeze migration only while the app is quiet (D-278, S8).**
 **Next:** the owed items: the N2 second half on a Neon branch with `app_sys` (Shane runs it by hand; the commands are in #20); the P1 device rows before a real couple enrols (D-259); the two asks to saas-foundation (a configurable harness limit, D-262; the after-sign-in hook, DUX-2, D-201).

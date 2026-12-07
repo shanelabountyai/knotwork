@@ -252,6 +252,33 @@ describe('the review\'s findings', () => {
     expect(await owners(c.orgId)).toEqual([c.a, c.b].sort());
   });
 
+  it('D-267, D-289: the latch cannot be blinded under row-level security by a setting flipped in RETURNING (the AFTER trigger runs after it)', async () => {
+    const s = await solo('latch-rls');
+    const other = await makeOrg('latch-rls-other');
+    const b = await newUser('rowan@example.test');
+    const role = `kwlatch_${(await db.$queryRaw<{ d: string }[]>`SELECT current_database() AS d`)[0]!.d}`.replace(/[^a-z0-9_]/gi, '_').slice(0, 63);
+    const own = await session();
+    await own.query(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${role}') THEN CREATE ROLE "${role}" NOLOGIN NOBYPASSRLS NOSUPERUSER; END IF; END $$`);
+    await own.query(`GRANT "${role}" TO CURRENT_USER; GRANT USAGE ON SCHEMA public TO "${role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${role}"; GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO "${role}"`);
+    try {
+      for (const flip of [other.id, '']) {
+        await own.query('BEGIN');
+        await own.query(`SELECT set_config('app.org_id', $1, true)`, [s.orgId]);
+        await own.query(`SET LOCAL ROLE "${role}"`);
+        const r = await own.query(`${ownerRow} RETURNING set_config('app.org_id', $3::text, true) AS flipped`, [s.orgId, b, flip]);
+        expect(r.rows[0].flipped).toBe(flip);
+        expect((await own.query(`SELECT current_setting('app.org_id', true) AS v`)).rows[0].v).toBe(flip); // the caller's setting is left as it set it
+        await own.query(`SELECT set_config('app.org_id', $1, true)`, [s.orgId]);
+        expect((await own.query(`SELECT "pairedAt" FROM "Wedding" WHERE "orgId" = $1`, [s.orgId])).rows[0].pairedAt).not.toBeNull();
+        await own.query('ROLLBACK');
+      }
+    } finally {
+      await own.query('ROLLBACK');
+      await own.query(`DROP OWNED BY "${role}"; DROP ROLE "${role}"`);
+    }
+    expect(await owners(s.orgId)).toEqual([s.a]);
+  });
+
   it('writing a partner\'s own row again (an upsert) is nobody arriving', async () => {
     const c = await makeWedding(date());
     await sql(`INSERT INTO "Membership" ("orgId", "userId", "role", "updatedAt") VALUES ('${c.orgId}', '${c.b}', 'owner', now()) ON CONFLICT ("orgId", "userId") DO UPDATE SET "role" = 'owner', "updatedAt" = now()`);
