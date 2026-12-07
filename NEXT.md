@@ -1,5 +1,11 @@
 # NEXT
 
+## ▶ 2026-12-07 (latest): #31 and #32 merged (Shane asked in this session); nothing deployed
+- **#31** (`a2948b5`): D-267 closed by D-289. Its migration takes `LOCK TABLE "Membership"`: deploy only while the app is quiet.
+- **#32:** the after-sign-in hook request is drafted (D-201), not sent.
+- **You:** send `docs/knotwork/upstream/after-sign-in-hook.md` and `harness-time-limit.md`; click through `docs/DEMO.md`.
+**Next:** the N2 second half on a Neon branch with `app_sys` (by hand; commands in #20); the P1 device rows before a real couple enrols (D-259).
+
 ## ▶ 2026-12-07 (latest): D-267 closed by a new migration (D-289; branch `fix/d-267-pairing-latch-rls`, PR has a migration: Shane merges)
 - **Built:** `20261207000000_knotwork_pairing_latch_pinned`. The latch now runs with `app.org_id` set to the new row's workspace and puts the caller's value back afterwards. The trigger keeps its name.
 - **Not the definer version Shane picked:** FORCE RLS binds the owner too, so it would have passed here (superuser) and stayed open on Neon. D-289 says so.
