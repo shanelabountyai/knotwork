@@ -1,5 +1,27 @@
 # NEXT
 
+## ▶ 2026-12-07: #27's four review should-fixes, fixed (branch `fix/owner-freeze-lock-migration`; Shane asked in this session)
+Decisions D-285 to D-287 (#26's branch holds D-279 to D-284). Nothing merged; it still has a migration, so Shane merges.
+- **D-285:** the migration's one `DROP TRIGGER` is named as Shane's exception to D-196.
+- **D-286:** `LOCK TABLE "Membership" IN ACCESS EXCLUSIVE MODE;` is now the first statement. Before it, an app session that had
+  read and then written `"Membership"` was aborted (`40P01`) while the migration ran; after it, both succeed (reproduced on 16.15).
+  This revises D-278 (S8), which said the migration would be the one rolled back.
+- **D-287:** a half-applied run can no longer happen (`LOCK TABLE` outside a transaction stops at line 1); the PR title now says D-275.
+- `main` (with #24) was merged into the branch: no conflicts.
+
+## ▶ 2026-12-06: the owner-freeze lock as a new migration (branch `fix/owner-freeze-lock-migration`, draft PR, has a migration: Shane merges)
+Unattended scheduled run. Shane's decision is from chat on 2026-12-06 (D-275). No questions were asked. Nothing was pushed to #22, #24 or #26, nothing was merged, and no Neon, Vercel or hosting call was made. Knotwork is not deployed and holds synthetic data only. Decisions D-275 to D-278.
+
+- **Built:** migration `20261206000000_knotwork_owner_freeze_lock`. It adds `knotwork_owner_freeze_locked()`, which is `main`'s
+  function except that `PERFORM … FOR UPDATE; IF FOUND` replaces the `EXISTS` read. It adds trigger `Membership_owner_freeze_locked`,
+  then drops `Membership_owner_freeze`. The applied migration and its function are untouched (D-196).
+- **Race closed:** #22's three race tests are carried unchanged. On Postgres 16.15 against `main`'s trigger, all three fail
+  ("promise resolved INSERT instead of rejecting"); with the new trigger they pass. Two existing tests were changed only to name the new trigger (D-276), and one test was added (D-278).
+- **#26:** the failed `ci (off)` job (run 47538978803, harness timeout, D-262) was re-run once and passed. All five checks on `79a6d9b` are green.
+- **Still open:** D-number collisions between #26 (D-265 to D-272), #22 (D-265 to D-267) and #24 (D-270 to D-272): whichever merges
+  later renumbers. #22's D-267 (the pairing latch under row-level security) is still Shane's call. #22 is superseded for its migration edit, but not closed.
+- **You:** merge this PR (it has a migration). Close #22 once you agree it is replaced. Deploy the migration when the app is quiet (D-278, S8).
+
 ## ▶ 2026-12-06 (latest): independent pre-merge review of PR #26, verdict FAIL, 1 must-fix fixed (branch `review-fix/pr-26`, draft PR into `per-person-db/step-5-guards-on`, not merged); and of PR #27, verdict PASS
 Unattended scheduled run (Shane's stored task; no questions asked). Two fresh review agents, one per PR, each given only the diff, the PR text, the plan, `CLAUDE.md` and `decisions.md`, each with its own scratch Postgres 17.12. Nothing was pushed to a reviewed branch, nothing merged, no Neon, Vercel or hosting call. Knotwork is not deployed and holds synthetic data only. Decisions D-279 to D-284.
 
