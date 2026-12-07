@@ -659,7 +659,25 @@ describe('a Postgres login per partner (plan PR #10, step 4): the app holds no p
       ...['proposeDateMove', 'addExpense', 'payVendorPayment', 'proposeBooking', 'proposeContract', 'approveRequest', 'declineRequest', 'withdrawRequest', 'proposeSettings'].map((n) => ['src/app/o/[org]/wedding/actions.ts', n] as [string, string]),
       ['src/app/o/[org]/wedding/guests/actions.ts', 'proposeGuestRemoval'], ['src/app/o/[org]/wedding/life/actions.ts', 'proposeMode'], ['src/app/o/[org]/wedding/contingency/actions.ts', 'executeContingencyBranch'],
     ];
-    for (const [f, n] of entry) expect(read(f), `${f}#${n}`).toMatch(new RegExp(`export const ${n} = orgAction\\([^]*?\\.\\.\\.signedField \\}\\),\\s*async \\(ctx, i\\) => signable\\(`));
+    // Each action is judged on ITS OWN declaration: the text from `export const <name> = orgAction(` up to the next
+    // `= orgAction(`. (The review of PR #26, D-281: one pattern over the whole file ran on from an unguarded action to
+    // the next action's guard, so only the last action of each file was really checked.)
+    const declared = (text: string, n: string) => {
+      const from = text.indexOf(`export const ${n} = orgAction(`);
+      if (from < 0) return '';
+      const next = text.indexOf('= orgAction(', from + `export const ${n} = orgAction(`.length);
+      return text.slice(from, next < 0 ? undefined : next);
+    };
+    const guarded = (text: string, n: string) => /^export const \w+ = orgAction\([^]*?\.\.\.signedField \}\),\s*async \(ctx, i\) => signable\(/.test(declared(text, n));
+    for (const [f, n] of entry) {
+      const text = read(f);
+      expect(guarded(text, n), `${f}#${n}`).toBe(true);
+      // ... and the check can fail: the same file with THIS action's schema and wrapper stripped of the guard.
+      const own = declared(text, n);
+      const bare = own.replace(/,?\s*\.\.\.signedField \}\)/, ' })').replace(/=> signable\(/, '=> (');
+      expect(bare, `${f}#${n}: the guard was not found to strip`).not.toBe(own);
+      expect(guarded(text.replace(own, bare), n), `${f}#${n} without its guard`).toBe(false);
+    }
     // Every call that writes a request or a decision passes the signed id on (eleven sites, the plan's eight and three).
     const calls = ['src/app/o/[org]/wedding/actions.ts', 'src/app/o/[org]/wedding/guests/actions.ts', 'src/app/o/[org]/wedding/life/actions.ts', 'src/lib/knotwork/contingency/store.ts']
       .flatMap((f) => [...read(f).matchAll(/\b(?:propose|decide)\(tx,[^;]*?\);/g)].map((m) => [f, m[0]] as const));
@@ -668,5 +686,23 @@ describe('a Postgres login per partner (plan PR #10, step 4): the app holds no p
     // The store asks before it writes, and the executor and the state machine know nothing of signatures.
     expect(read('src/lib/knotwork/consent/store.ts')).toMatch(/throw new NeedsSignature\(\[sign\]\);[^]*?tx\.consentRequest\.create/);
     for (const f of ['src/lib/knotwork/consent/execute.ts', 'src/lib/knotwork/consent/machine.ts']) expect(read(f), f).not.toMatch(/knotwork_sign|request_digest|signing\/|NeedsSignature|passkey/i);
+  });
+
+  // The review of PR #26 (D-281): nothing pinned `connect-src`, and the page was offered the Neon route on hosts the
+  // policy does not allow. The policy is read from the config itself, and sign.ts must agree with it.
+  it('connect-src names this app and Neon\'s AWS hosts only, and the page is sent to Neon only where that allows', async () => {
+    const config = (await import('../../next.config')).default;
+    const all = (await config.headers!()).find((h) => h.source === '/:path*')!;
+    const csp = all.headers.find((h) => h.key === 'Content-Security-Policy')!.value;
+    const directives = Object.fromEntries(csp.split(';').map((d) => d.trim().split(/\s+/)).map(([name, ...v]) => [name!, v]));
+    expect(directives).toEqual({ 'frame-ancestors': ["'none'"], 'connect-src': ["'self'", 'https://*.aws.neon.tech'] });
+    const { signRoute } = await import('@/lib/knotwork/signing/sign');
+    const allowed = (host: string) => host.endsWith('.aws.neon.tech'); // what `https://*.aws.neon.tech` matches
+    for (const host of ['ep-a-b-123.us-east-2.aws.neon.tech', 'ep-a-b-123-pooler.eu-central-1.aws.neon.tech', 'ep-a-b-123.eastus2.azure.neon.tech', 'console.neon.tech', 'aws.neon.tech', 'db.example.com']) {
+      const route = signRoute(`postgresql://app_rw:x@${host}/k`, { VERCEL: '1' }, 'w');
+      expect(route?.via === 'neon', host).toBe(allowed(host));
+      // the driver calls `api.` + the rest of the host (D-258), which the same pattern must cover
+      if (route?.via === 'neon') expect(allowed(route.host.replace(/^[^.]+/, 'api')), host).toBe(true);
+    }
   });
 });

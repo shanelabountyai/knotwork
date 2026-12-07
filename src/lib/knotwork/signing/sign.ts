@@ -55,14 +55,16 @@ export async function signAll(route: SignRoute, who: { userId: string; orgId: st
 }
 /**
  * Where this page's browser signs (sign.ts). The local relay where relay-guard allows it; Neon's HTTP endpoint when
- * the database is on Neon (the host and database name come from DATABASE_URL, plan section 3: no new key, and neither
+ * the database is on a Neon AWS host (the host and database name come from DATABASE_URL, plan section 3: no new key, and neither
  * is a secret: the app's own credentials in that URL are never passed on); nowhere otherwise.
  */
 export function signRoute(databaseUrl: string | undefined, e: Record<string, string | undefined>, slug: string): SignRoute | null {
   if (relayAllowed(databaseUrl, e)) return { via: 'relay', slug };
   try {
     const url = new URL(databaseUrl ?? '');
-    return /\.neon\.tech$/.test(url.hostname) ? { via: 'neon', host: url.hostname, database: decodeURIComponent(url.pathname.slice(1)) } : null;
+    // Only a host that next.config.ts's `connect-src` lets the page reach (`https://*.aws.neon.tech`). Any other Neon
+    // host would be offered here and then blocked by the browser, and the partner told the database refused (D-281).
+    return /\.aws\.neon\.tech$/.test(url.hostname) ? { via: 'neon', host: url.hostname, database: decodeURIComponent(url.pathname.slice(1)) } : null;
   } catch {
     return null;
   }
