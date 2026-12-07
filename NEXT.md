@@ -1,6 +1,13 @@
 # NEXT
 
-## ▶ 2026-12-07: Shane's answers to the #12 review's open items (branch `decisions/review-answers-2026-12-07`; PR, not merged, not deployed)
+## ▶ 2026-12-07 (latest): D-267 closed by a new migration (D-289; branch `fix/d-267-pairing-latch-rls`, PR has a migration: Shane merges)
+- **Built:** `20261207000000_knotwork_pairing_latch_pinned`. The latch now runs with `app.org_id` set to the new row's workspace and puts the caller's value back afterwards. The trigger keeps its name.
+- **Not the definer version Shane picked:** FORCE RLS binds the owner too, so it would have passed here (superuser) and stayed open on Neon. D-289 says so.
+- **Test:** `owner-freeze.test.ts` "D-267, D-289" fails with the old function re-attached and passes with the new one. owner-freeze + solo: 46/46. Lint and typecheck pass. The full sweep is left to CI.
+- **You:** merge #31 (it has a migration). Deploy it while the app is quiet (it takes `LOCK TABLE "Membership"`, as D-286). #29 is merged (D-290 to D-292): send its upstream request, then click through `docs/DEMO.md`.
+**Next after that:** the owed items below (N2 second half, the P1 device rows, the two upstream asks).
+
+## ▶ 2026-12-07: Shane's answers to the #12 review's open items (branch `decisions/review-answers-2026-12-07`; #29 merged, not deployed)
 Live session with Shane. Decisions D-290 to D-292 (numbered after D-288 on `main` and D-289 on #31).
 - **D-290:** "1 kids" reworded label first ("adult 4, kids 1, vendor 1"). This reverses D-261, after this session
   asked again by mistake and Shane chose the change.
