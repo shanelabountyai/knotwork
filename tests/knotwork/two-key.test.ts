@@ -8,6 +8,7 @@ import { withOrg } from '@/core/db/rls';
 import { addDays, dayOfDb, todayIn } from '@/lib/knotwork/days';
 import { previewDateMove } from '@/lib/knotwork/schedule/store';
 import { as, db, log, makeWedding, ok, outcome, refused, snapshot, type Couple } from './db';
+import { proposed, signRow } from './signing-logins';
 
 // PRD P0-2 success metric: "designated actions never execute single-signed (API-level test)".
 // Three layers are attacked here: the actions (as one partner alone), the state machine through the database (expiry,
@@ -196,7 +197,7 @@ describe('when execution cannot go ahead, the approval does not happen either', 
     await refused(proposeBooking(c.slug, { id: vendorId }), /already waiting/);
     const r = await pending('book_vendor');
     // A second pending request for the same vendor, forced past the action's duplicate check.
-    const dup = await db.consentRequest.create({ data: { orgId: c.orgId, kind: 'book_vendor', payload: { vendorId }, summary: 'duplicate', proposerId: c.a, expiresAt: new Date(now().getTime() + 86_400_000) } });
+    const dup = await db.consentRequest.create({ data: await proposed({ orgId: c.orgId, kind: 'book_vendor', payload: { vendorId }, summary: 'duplicate', proposerId: c.a, expiresAt: new Date(now().getTime() + 86_400_000) }) });
     await as(c.b);
     await ok(approveRequest(c.slug, { id: r.id }));
     const before = await snapshot();
@@ -253,7 +254,8 @@ describe('the database refuses a single key, past all application code (raw SQL 
     await ok(approveRequest(c.slug, { id: r.id }));
     await rejects(insert(90_000, r.id), /already been spent/);
     await rejects(sql(`UPDATE "Expense" SET "amountCents" = 9000000 WHERE "orgId" = '${c.orgId}'`), /an expense amount cannot be edited/);
-    const other = await db.consentRequest.create({ data: { orgId: c.orgId, kind: 'spend', payload: { amountCents: 60_000 }, summary: 'x', proposerId: c.a, expiresAt: new Date(now().getTime() + 86_400_000) } });
+    const other = await db.consentRequest.create({ data: await proposed({ orgId: c.orgId, kind: 'spend', payload: { amountCents: 60_000 }, summary: 'x', proposerId: c.a, expiresAt: new Date(now().getTime() + 86_400_000) }) });
+    await signRow(c.b, 'approve', other.id);
     await sql(`UPDATE "ConsentRequest" SET status = 'approved', "deciderId" = '${c.b}', "decidedAt" = now(), "executedAt" = now() WHERE id = '${other.id}'`);
     await rejects(insert(70_000, other.id), /approved a different amount/);
   });

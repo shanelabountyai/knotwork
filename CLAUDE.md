@@ -17,6 +17,11 @@ where they differ. Current phase plan: `docs/knotwork/PHASE-5-PLAN.md`. Session 
    file writes those fields itself (`tests/knotwork/structure.test.ts` scans for it; the database also checks it).
    One exception, by owner decision (D-33): while a workspace has one partner and has never had two, that partner's
    requests are approved at once, marked `solo`, through the same `executeApproved`.
+   **Each proposal and answer is signed** (step 5, D-265): the action's first call writes nothing and answers
+   `{ sign: [...] }`; the partner's own database login calls `knotwork_sign`; the action runs again with `signed[]`.
+   The trigger `ConsentRequest_proven_actor` refuses an unsigned row. Forms use `SignedForm`
+   (`src/app/o/[org]/wedding/signed-form.tsx`), never a bare `ActionForm`; tests sign through
+   `tests/knotwork/setup-sign.ts` and `signing-logins.ts`. Expiry is the one change made unsigned.
 3. **Guest-facing surfaces never leak wave data.** The public surfaces are a closed list: `/r/[token]` (page,
    `respond`, `gifts`, `gifts/contribute`, `gifts/claim`, and the reminder opt-out `stop`, `stop/confirm`),
    `/p/[token]` (page, `upload`) and, for one vendor, `/v/[token]` (page; D-42). Each returns only what its projection builds: `src/lib/knotwork/guests/projection.ts`,

@@ -17,6 +17,7 @@ import { MineNote, NoWedding, PrivacySelect, privacyValue, WeddingNav } from '..
 import { setVendorPrivacy } from '../../privacy/actions';
 import { nameOf, partnerName, view } from '../../view';
 import { endVendorReadLink, newVendorLink, removeVendorAttachment, showVendorLink } from '../actions';
+import { SignedForm } from '../../signed-form';
 
 export const metadata = { title: 'Vendor' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -85,17 +86,17 @@ export default async function VendorPage({ params, searchParams }: { params: Pro
             ? <Keys state="solo" />
             : <Keys state="none" partner={partnerName(v, ctx.userId)} />}
           {x.status === 'considering' && (
-            <ActionForm action={bind(proposeBooking)}>
+            <SignedForm ctx={ctx} action={bind(proposeBooking)}>
               <input type="hidden" name="id" value={x.id} />
               <button type="submit">Propose booking {x.name}</button>
-            </ActionForm>
+            </SignedForm>
           )}
           {!x.contractSignedOn && (
-            <ActionForm action={bind(proposeContract)}>
+            <SignedForm ctx={ctx} action={bind(proposeContract)}>
               <input type="hidden" name="id" value={x.id} />
               <label>Contract total <input name="total" required placeholder="8,400.00" defaultValue={x.contractTotalCents !== null ? (x.contractTotalCents / 100).toFixed(2) : ''} /></label>
               <button type="submit">Propose signing the contract</button>
-            </ActionForm>
+            </SignedForm>
           )}
           {x.status !== 'considering' && x.contractSignedOn && <p>Booked and signed.</p>}
           {x.status === 'considering' && !x.contractSignedOn && (
@@ -143,11 +144,11 @@ export default async function VendorPage({ params, searchParams }: { params: Pro
                 <th scope="row">{p.label}</th><td>{usd(p.amountCents)}</td><td>{showDay(addDays(v.date, -p.dueDaysBefore))} ({p.dueDaysBefore} days before)</td>
                 <td>
                   {p.paidOn ? showDay(dayOfDb(p.paidOn)) : canEdit && allows(v.who, 'budget.edit') && categories.length > 0 ? (
-                    <ActionForm action={bind(payVendorPayment)}>
+                    <SignedForm ctx={ctx} action={bind(payVendorPayment)}>
                       <input type="hidden" name="id" value={p.id} />
                       <select name="categoryId" aria-label={`Budget category for ${p.label}`}>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
                       <button type="submit">Record as paid</button>
-                    </ActionForm>
+                    </SignedForm>
                   ) : 'not yet'}
                 </td>
               </tr>

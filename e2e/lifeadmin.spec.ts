@@ -1,5 +1,5 @@
-import { execSync } from 'node:child_process';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { seedCouple } from './seed';
 import pg from 'pg';
 
 // The Phase 5 slice F demo story (docs/knotwork/PHASE-5-PLAN.md, life-admin mode), in real browsers, on the second
@@ -28,7 +28,7 @@ const mode = async () => (await db.query<{ mode: string }>(`SELECT w."mode" FROM
 test.describe.configure({ mode: 'serial' });
 test.beforeAll(async ({ browser }) => {
   await db.query('DELETE FROM "RateLimit"');
-  execSync('npm run seed:couple:test');
+  seedCouple();
   sage = await signIn(browser, 'sage@knotwork.demo.test');
   wren = await signIn(browser, 'wren@knotwork.demo.test');
 });

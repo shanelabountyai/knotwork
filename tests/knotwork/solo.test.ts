@@ -10,6 +10,7 @@ import { previewDateMove } from '@/lib/knotwork/schedule/store';
 import { resetAuthTables } from '../helpers/auth';
 import { addMember, makeOrg } from '../helpers/org';
 import { as, db, log, ok, ownerSql, refused, snapshot } from './db';
+import { proposed, signRow } from './signing-logins';
 
 // D-33 (owner decision, 2026-11-24): until a second partner has ever been in the workspace, the only partner's
 // designated actions execute at once, single-signed and marked solo. Once two partners have been seen, two keys, for
@@ -136,7 +137,7 @@ describe('pairing ends solo mode for good', () => {
 
 describe('the database checks the solo mark (raw SQL as the owner role)', () => {
   const sql = (q: string) => db.$executeRawUnsafe(q);
-  const pendingRow = () => db.consentRequest.create({ data: { orgId, kind: 'book_vendor', payload: { vendorId }, summary: 'raw', proposerId: a, expiresAt: new Date(now().getTime() + 86_400_000) } });
+  const pendingRow = async () => db.consentRequest.create({ data: await proposed({ orgId, kind: 'book_vendor', payload: { vendorId }, summary: 'raw', proposerId: a, expiresAt: new Date(now().getTime() + 86_400_000) }) });
   const goSolo = (id: string) => sql(`UPDATE "ConsentRequest" SET status = 'approved', solo = true, "decidedAt" = now(), "executedAt" = now() WHERE id = '${id}'`);
 
   it('accepts it only for one partner, the proposer, in a never-paired workspace', async () => {
@@ -153,7 +154,20 @@ describe('the database checks the solo mark (raw SQL as the owner role)', () => 
   });
 
   it('refuses solo for a request someone else proposed, a solo request with a decider, and a request born decided', async () => {
-    const other = await db.consentRequest.create({ data: { orgId, kind: 'book_vendor', payload: { vendorId }, summary: 'raw', proposerId: helper, expiresAt: new Date(now().getTime() + 86_400_000) } });
+    // A helper cannot even ask any more (D-265): the request is refused at birth.
+    await expect(db.consentRequest.create({ data: { orgId, kind: 'book_vendor', payload: { vendorId }, summary: 'raw', proposerId: helper, expiresAt: new Date(now().getTime() + 86_400_000) } })).rejects.toThrow(/only a partner of this workspace can ask/);
+    // Someone else's request that exists anyway: asked by a partner who has since gone, the latch off so the workspace
+    // stays never-paired and only the proposer check can refuse.
+    await ownerSql('ALTER TABLE "Membership" DISABLE TRIGGER "Membership_pairing_latch"');
+    let other: { id: string };
+    try {
+      const b = await joinPartner();
+      other = await db.consentRequest.create({ data: await proposed({ orgId, kind: 'book_vendor', payload: { vendorId }, summary: 'raw', proposerId: b, expiresAt: new Date(now().getTime() + 86_400_000) }) });
+      await db.membership.delete({ where: { orgId_userId: { orgId, userId: b } } });
+    } finally {
+      await ownerSql('ALTER TABLE "Membership" ENABLE TRIGGER "Membership_pairing_latch"');
+    }
+    expect((await wedding()).pairedAt).toBeNull();
     await expect(goSolo(other.id)).rejects.toThrow(/solo is only for a workspace with one partner/);
     const mine = await pendingRow();
     await expect(sql(`UPDATE "ConsentRequest" SET status = 'approved', solo = true, "deciderId" = '${helper}', "decidedAt" = now(), "executedAt" = now() WHERE id = '${mine.id}'`)).rejects.toThrow(/ConsentRequest_solo_check/);
@@ -192,7 +206,8 @@ describe('workspaces that already had two partners before solo mode existed', ()
 
   it('one partner today, but a second partner once decided a request: paired by the migration', async () => {
     const b = await beforeTheLatch(joinPartner);
-    const r = await db.consentRequest.create({ data: { orgId, kind: 'book_vendor', payload: { vendorId }, summary: 'raw', proposerId: a, expiresAt: new Date(now().getTime() + 86_400_000) } });
+    const r = await db.consentRequest.create({ data: await proposed({ orgId, kind: 'book_vendor', payload: { vendorId }, summary: 'raw', proposerId: a, expiresAt: new Date(now().getTime() + 86_400_000) }) });
+    await signRow(b, 'decline', r.id);
     await raw(r.id, b);
     await db.membership.delete({ where: { orgId_userId: { orgId, userId: b } } });
     expect((await wedding()).pairedAt).toBeNull();

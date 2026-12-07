@@ -1,5 +1,5 @@
-import { execSync } from 'node:child_process';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { seedCouple } from './seed';
 import pg from 'pg';
 
 // The Phase 1 demo story (docs/knotwork/PHASE-1-PLAN.md §6, PRD "Capstone demo", first story):
@@ -32,7 +32,7 @@ async function signIn(browser: Browser, email: string): Promise<Page> {
 test.describe.configure({ mode: 'serial' });
 test.beforeAll(async ({ browser }) => {
   await db.query('DELETE FROM "RateLimit"'); // the server sees every local run as one IP
-  execSync('npm run seed:couple:test'); // a child process, like e2e/demo.spec.ts (F-08)
+  seedCouple(); // a child process, like e2e/demo.spec.ts (F-08)
   from = await weddingDate();
   to = addDays(from, 42);
   juniper = await signIn(browser, 'juniper@knotwork.demo.test');

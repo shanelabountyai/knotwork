@@ -1,5 +1,5 @@
-import { execSync } from 'node:child_process';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { seedCouple } from './seed';
 import pg from 'pg';
 
 // The Phase 4 slice D demo story (docs/knotwork/PHASE-4-PLAN.md, P1-7, P1-5 and D-42), in real browsers:
@@ -26,7 +26,7 @@ async function signIn(browser: Browser, email: string): Promise<Page> {
 test.describe.configure({ mode: 'serial' });
 test.beforeAll(async ({ browser }) => {
   await db.query('DELETE FROM "RateLimit"');
-  execSync('npm run seed:couple:test');
+  seedCouple();
   juniper = await signIn(browser, 'juniper@knotwork.demo.test');
 });
 test.afterAll(async () => {
