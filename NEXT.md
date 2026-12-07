@@ -1,5 +1,9 @@
 # NEXT
 
+## ▶ 2026-12-07 (latest): both upstream asks filed (Shane chose it in this session)
+saas-foundation #31 (after-sign-in hook, D-201) and #32 (harness time limit, D-262). Older "send the upstream request" lines below are done.
+**Next, all by hand:** the N2 second half on a Neon branch with `app_sys` (commands in #20); the P1 device rows before a real couple enrols (D-259); click through `docs/DEMO.md`.
+
 ## ▶ 2026-12-07 (latest): #31 and #32 merged (Shane asked in this session); nothing deployed
 - **#31** (`a2948b5`): D-267 closed by D-289. Its migration takes `LOCK TABLE "Membership"`: deploy only while the app is quiet.
 - **#32:** the after-sign-in hook request is drafted (D-201), not sent.
