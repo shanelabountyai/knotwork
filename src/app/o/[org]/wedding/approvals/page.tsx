@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { showTime } from '@/lib/knotwork/days';
 import { inOrg, requireOrg } from '@/core/authz/guards';
-import { ActionForm } from '@/core/ui/action-form';
 import { isPartner } from '@/lib/knotwork/access';
 import { PAYLOAD } from '@/lib/knotwork/consent/execute';
 import { KIND_LABEL } from '@/lib/knotwork/consent/machine';
@@ -12,6 +11,7 @@ import { approveRequest, declineRequest, proposeSettings, withdrawRequest } from
 import { Keys, KeysLegend, requestKind, Status, TableWrap } from '@/app/ui/kw';
 import { designatedSentence, MovePreviewView, NoWedding, WeddingNav } from '../bits';
 import { nameOf, partnerName, view } from '../view';
+import { SignedForm } from '../signed-form';
 
 export const metadata = { title: 'Approvals' };
 // DUX-5 (D-204): times in the wedding's time zone, as people read them.
@@ -84,19 +84,19 @@ export default async function Approvals({ params, searchParams }: { params: Prom
                   {p && <MovePreviewView preview={p.preview} plan={p.plan} from={p.from} to={PAYLOAD.change_date.parse(r.payload).to} />}
                   <div className="kw-actions">
                     <div className="kw-approve">
-                      <ActionForm action={bind(approveRequest)}>
+                      <SignedForm ctx={ctx} action={bind(approveRequest)}>
                         <input type="hidden" name="id" value={r.id} />
                         {p && <input type="hidden" name="fingerprint" value={p.preview.fingerprint} />}
                         <button type="submit">Approve<span className="sr-only">: {r.summary}</span></button>
-                      </ActionForm>
+                      </SignedForm>
                     </div>
                     <details className="kw-decline">
                       <summary>Decline…<span className="sr-only">: {r.summary}</span></summary>
-                      <ActionForm action={bind(declineRequest)}>
+                      <SignedForm ctx={ctx} action={bind(declineRequest)}>
                         <input type="hidden" name="id" value={r.id} />
                         <label>Why not? (optional) <span className="hint">{nameOf(v, r.proposerId)} sees this.</span> <input name="reason" maxLength={500} /></label>
                         <button type="submit" className="secondary">Decline<span className="sr-only">: {r.summary}</span></button>
-                      </ActionForm>
+                      </SignedForm>
                     </details>
                   </div>
                 </article>
@@ -112,10 +112,10 @@ export default async function Approvals({ params, searchParams }: { params: Prom
                 <h3>{r.summary}</h3>
                 <p className="kw-meta"><Status k="wait">waiting for {partner}</Status> <span>{KIND_LABEL[r.kind]} · expires {when(r.expiresAt)}. It has not happened yet.</span></p>
                 <Keys state="yours" partner={partner} />
-                <ActionForm action={bind(withdrawRequest)}>
+                <SignedForm ctx={ctx} action={bind(withdrawRequest)}>
                   <input type="hidden" name="id" value={r.id} />
                   <button type="submit" className="secondary">Withdraw<span className="sr-only">: {r.summary}</span></button>
-                </ActionForm>
+                </SignedForm>
               </article>
             ))}
           </section>
@@ -130,12 +130,12 @@ export default async function Approvals({ params, searchParams }: { params: Prom
           <section aria-label="Approval rules">
             <h2>The rules</h2>
             <p>A spend over <strong>{usd(w.spendThresholdCents)}</strong> needs both of you. A request expires after <strong>{w.consentExpiryDays} days</strong>. RSVPs are due <strong>{w.chaseBufferDays} days</strong> before the earliest vendor count deadline. Changing any of these needs both of you too.</p>
-            <ActionForm action={bind(proposeSettings)}>
+            <SignedForm ctx={ctx} action={bind(proposeSettings)}>
               <label>Spends over this need both of you <input name="spendThreshold" required defaultValue={(w.spendThresholdCents / 100).toFixed(2)} /></label>
               <label>Days until a request expires <input name="consentExpiryDays" inputMode="numeric" required defaultValue={w.consentExpiryDays} /></label>
               <label>RSVPs due this many days before the first vendor count <input name="chaseBufferDays" inputMode="numeric" required defaultValue={w.chaseBufferDays} /></label>
               <button type="submit" className="secondary">Propose new rules</button>
-            </ActionForm>
+            </SignedForm>
           </section>
         </div>
       </div>

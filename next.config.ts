@@ -4,7 +4,14 @@ import type { NextConfig } from 'next';
 const securityHeaders = [
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
-  { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+  // connect-src (plan step 5): the page talks to this app and, to sign, to Neon's shared regional HTTP host
+  // (`api.<region>.aws.neon.tech`, D-258; every AWS region, D-271). What it stops: fetch, XHR, WebSocket, EventSource
+  // and sendBeacon from a script on the page to any other host. What it does NOT stop (the review of PR #26, D-281):
+  // a script reaching another Neon database on those hosts, in any AWS region (they serve every Neon project); a
+  // script running at all (there is no script-src); data leaving by an image URL, a navigation or a form post (no
+  // img-src, default-src or form-action); or a script using an unlocked password where it is, to sign as that partner.
+  // The value is pinned by tests/knotwork/structure.test.ts, and sign.ts offers the Neon route only on a host it allows.
+  { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; connect-src 'self' https://*.aws.neon.tech" },
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
 ];
 

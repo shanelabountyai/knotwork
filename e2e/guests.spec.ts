@@ -1,5 +1,5 @@
-import { execSync } from 'node:child_process';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { seedCouple } from './seed';
 
 // The Phase 2 demo story (docs/knotwork/PHASE-2-PLAN.md §5; PRD "Capstone demo", second story):
 //   a decline through a guest's own RSVP link → the headcount and cost drop, with the delta named → seats are free →
@@ -27,7 +27,7 @@ async function linkFor(household: string): Promise<string> {
 
 test.describe.configure({ mode: 'serial' });
 test.beforeAll(async ({ browser }) => {
-  execSync('npm run seed:couple:test');
+  seedCouple();
   juniper = await signIn(browser, 'juniper@knotwork.demo.test');
 });
 

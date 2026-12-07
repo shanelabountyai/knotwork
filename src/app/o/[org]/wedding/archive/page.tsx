@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { requireOrg } from '@/core/authz/guards';
-import { ActionForm } from '@/core/ui/action-form';
 import { allows, isPartner, type Capability } from '@/lib/knotwork/access';
 import { hasPending } from '@/lib/knotwork/consent/store';
 import { lifeModeOpen } from '@/lib/knotwork/context';
@@ -8,6 +7,7 @@ import { showDay, todayIn } from '@/lib/knotwork/days';
 import { NoWedding, WeddingNav } from '../bits';
 import { view } from '../view';
 import { proposeMode } from '../life/actions';
+import { SignedForm } from '../signed-form';
 
 export const metadata = { title: 'Archive' };
 
@@ -52,10 +52,10 @@ export default async function Archive({ params }: { params: Promise<{ org: strin
           <h2>{life ? 'Back to planning' : 'Life-admin mode'}</h2>
           <p>Switching takes both of you: your partner approves it on the approvals page.</p>
           {pending ? <p><Link href={`${base}/approvals`}>A switch is waiting for approval.</Link></p> : (
-            <ActionForm action={proposeMode.bind(null, ctx.slug)}>
+            <SignedForm ctx={ctx} action={proposeMode.bind(null, ctx.slug)}>
               <input type="hidden" name="to" value={life ? 'planning' : 'life'} />
               <button type="submit">{life ? 'Switch back to planning mode' : 'Switch to life-admin mode'}</button>
-            </ActionForm>
+            </SignedForm>
           )}
         </section>
       )}

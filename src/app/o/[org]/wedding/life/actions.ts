@@ -5,6 +5,7 @@ import { orgAction, ref } from '@/core/authz/action';
 import { inOrg, type OrgCtx } from '@/core/authz/guards';
 import { withOrg, type Tx } from '@/core/db/rls';
 import { Refused } from '@/core/errors';
+import { signable, signedField } from '@/lib/knotwork/consent/signature';
 import { hasPending, propose } from '@/lib/knotwork/consent/store';
 import { lifeModeOpen, loadWho, need, requireWedding, todayOf, weddingDay } from '@/lib/knotwork/context';
 import { UNITS } from '@/lib/knotwork/lifeadmin/recurrence';
@@ -19,7 +20,7 @@ import { addRecurring, markDone, removeRecurring, undoDone, updateRecurring } fr
 
 const home = (ctx: OrgCtx, page = '') => `/o/${ctx.slug}${page && `/wedding${page}`}`;
 
-export const proposeMode = orgAction(null, z.object({ to: z.enum(['life', 'planning']) }), async (ctx, i) => {
+export const proposeMode = orgAction(null, z.object({ to: z.enum(['life', 'planning']), ...signedField }), async (ctx, i) => signable(async () => {
   const out = await withOrg(ctx, async (tx) => {
     need(await loadWho(tx, ctx), 'consent.propose');
     const w = await requireWedding(tx, ctx);
@@ -27,10 +28,10 @@ export const proposeMode = orgAction(null, z.object({ to: z.enum(['life', 'plann
     if (i.to === 'life' && !lifeModeOpen(w)) throw new Refused('Life-admin mode opens the day after the wedding.');
     if (await hasPending(tx, ctx, 'set_mode')) throw new Refused('A switch is already waiting for your partner.');
     const summary = i.to === 'life' ? 'Switch to life-admin mode: the wedding plan becomes a read-only archive' : 'Switch back to planning mode: the wedding plan can be changed again';
-    return propose(tx, ctx, w, 'set_mode', { to: i.to }, summary);
+    return propose(tx, ctx, w, 'set_mode', { to: i.to }, summary, { signedRequestId: i.signed[0] });
   });
   redirect(out.executed ? home(ctx) : home(ctx, '/approvals'));
-});
+}));
 
 /** A form posts strings; tests and the harness may post numbers. */
 const every = z.union([z.number().int(), z.string().max(40)]).optional().transform((v) => (v === undefined || v === '' ? 1 : typeof v === 'number' ? v : /^\d+$/.test(v.trim()) ? Number(v.trim()) : NaN));

@@ -1,5 +1,5 @@
-import { execSync } from 'node:child_process';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { seedCouple } from './seed';
 
 // The demo story for P1-8 (link-out registry items) and P1-3 (the thank-you ledger) on the served pages. The couple adds
 // a store item (a hostile link is refused); a household follows the link on its own invitation, sees the store link
@@ -26,7 +26,7 @@ async function linkFor(household: string): Promise<string> {
 
 test.describe.configure({ mode: 'serial' });
 test.beforeAll(async ({ browser }) => {
-  execSync('npm run seed:couple:test');
+  seedCouple();
   juniper = await signIn(browser, 'juniper@knotwork.demo.test');
 });
 

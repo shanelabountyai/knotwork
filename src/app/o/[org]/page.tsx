@@ -17,6 +17,7 @@ import { proposeMode } from './wedding/life/actions';
 import { LifeHome } from './wedding/life/home';
 import { designatedSentence, WeddingNav } from './wedding/bits';
 import { view } from './wedding/view';
+import { SignedForm } from './wedding/signed-form';
 
 export const metadata = { title: 'Home' };
 
@@ -94,10 +95,10 @@ export default async function OrgHome({ params }: { params: Promise<{ org: strin
               <h2>After the wedding</h2>
               <p>The wedding day has passed. You can switch the workspace into <strong>life-admin mode</strong>: a home page for the two of you (anniversaries, household tasks, the name change, thank-yous still owed, your documents and photos), with the wedding plan kept as a read-only archive. Switching takes both of you, and so does switching back.</p>
               {pendingSwitch ? <p><Link href={`/o/${ctx.slug}/wedding/approvals`}>A switch is waiting for approval.</Link></p> : (
-                <ActionForm action={proposeMode.bind(null, ctx.slug)}>
+                <SignedForm ctx={ctx} action={proposeMode.bind(null, ctx.slug)}>
                   <input type="hidden" name="to" value="life" />
                   <button type="submit">Switch to life-admin mode</button>
-                </ActionForm>
+                </SignedForm>
               )}
             </section>
           )}

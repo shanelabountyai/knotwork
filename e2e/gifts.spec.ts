@@ -1,5 +1,5 @@
-import { execSync } from 'node:child_process';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { seedCouple } from './seed';
 
 // Group gifting on the served pages (PRD P0-5; docs/knotwork/PHASE-3-PLAN.md section 2). A household gives through the
 // link on its own invitation, with no account; the couple sees the gift's progress and who gave, never what one
@@ -24,7 +24,7 @@ async function linkFor(household: string): Promise<string> {
 
 test.describe.configure({ mode: 'serial' });
 test.beforeAll(async ({ browser }) => {
-  execSync('npm run seed:couple:test');
+  seedCouple();
   juniper = await signIn(browser, 'juniper@knotwork.demo.test');
 });
 

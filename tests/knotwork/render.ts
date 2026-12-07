@@ -1,8 +1,10 @@
 // Renders a signed-in page to HTML in the test process, as whoever `as()` signed in last: the server component is
 // awaited (its data loads exactly as in a request), then React renders the element tree to markup. A page that calls
-// notFound() renders as NOT_FOUND. Used by the secrecy leak sweep (P1-1, ADR-001), which reads what each page would
+// notFound() renders as NOT_FOUND. `prerender` (not renderToStaticMarkup) because a page may hold an async server
+// component (SignedForm, step 5), which only a renderer that waits can finish; its `<!-- -->` text separators are
+// removed so the markup reads as renderToStaticMarkup's did. Used by the secrecy leak sweep (P1-1, ADR-001), which reads what each page would
 // send to the other partner and to every helper.
-import { renderToStaticMarkup } from 'react-dom/server';
+import { prerender } from 'react-dom/static';
 import type { ReactElement } from 'react';
 import { AuthzError } from '@/core/authz/guards';
 import { NavSignal } from '../helpers/next';
@@ -13,7 +15,8 @@ type Page = (props: { params: Promise<Record<string, string>>; searchParams: Pro
 
 export async function render(page: Page, params: Record<string, string>, searchParams: Record<string, string> = {}): Promise<string> {
   try {
-    return renderToStaticMarkup(await page({ params: Promise.resolve(params), searchParams: Promise.resolve(searchParams) }));
+    const { prelude } = await prerender(await page({ params: Promise.resolve(params), searchParams: Promise.resolve(searchParams) }));
+    return (await new Response(prelude).text()).replaceAll('<!-- -->', '');
   } catch (e) {
     if (e instanceof NavSignal) return e.kind === 'notFound' ? NOT_FOUND : `[[REDIRECT ${e.to}]]`;
     if (e instanceof AuthzError) return FORBIDDEN; // the template's own pages refuse a role this way

@@ -21,6 +21,7 @@ import { previewDateMove } from '@/lib/knotwork/schedule/store';
 import { NavSignal } from '../helpers/next';
 import { addMember, actAs, makeOrg } from '../helpers/org';
 import { as, db, goToDay, log, makeWedding, ok, outcome, refused, type Couple } from './db';
+import { proposed, signRow } from './signing-logins';
 import { FORBIDDEN, get, NOT_FOUND, PAGES, render } from './render';
 import { fixture, multipart } from './uploads';
 
@@ -397,7 +398,7 @@ describe('a designated action on a private item cannot stay private (rule 2)', (
     const v = await find.vendor('Tin Roof Strings');
     await expect(db.vendor.update({ where: { id: v.id }, data: { status: 'booked' } })).rejects.toThrow();
     const e = await find.expense('Sheet music');
-    const r = await db.consentRequest.create({ data: { orgId: c.orgId, kind: 'spend', payload: {}, summary: 'x', proposerId: c.a, expiresAt: new Date(now().getTime() + 86_400_000) } });
+    const r = await db.consentRequest.create({ data: await proposed({ orgId: c.orgId, kind: 'spend', payload: {}, summary: 'x', proposerId: c.a, expiresAt: new Date(now().getTime() + 86_400_000) }) });
     await expect(db.expense.update({ where: { id: e.id }, data: { requestId: r.id } })).rejects.toThrow();
   });
 

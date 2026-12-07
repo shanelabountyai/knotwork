@@ -7,6 +7,7 @@ import { withOrg, type Tx } from '@/core/db/rls';
 import { Refused } from '@/core/errors';
 import { loadWho, need, requireWedding } from '@/lib/knotwork/context';
 import { parseTreeText, STARTER_KEYS, STARTERS, TREE_TEXT_MAX, type StarterKey } from '@/lib/knotwork/contingency/schema';
+import { signable, signedField } from '@/lib/knotwork/consent/signature';
 import { createPlan, executeBranch, removePlan, tickItem, TITLE_MAX, updatePlan } from '@/lib/knotwork/contingency/store';
 import { parsePath } from '@/lib/knotwork/contingency/tree';
 import { seen } from '@/lib/knotwork/secrecy/store';
@@ -63,7 +64,7 @@ export const removeContingencyPlan = orgAction(null, z.object({ id: ref('conting
 });
 
 /** Puts one branch into action, exactly as previewed (the fingerprint the page showed). Partners only. */
-export const executeContingencyBranch = orgAction(null, z.object({ id: ref('contingencyPlan'), path: z.string().trim().max(40), fingerprint: z.string().trim().max(32) }), async (ctx, i) => {
+export const executeContingencyBranch = orgAction(null, z.object({ id: ref('contingencyPlan'), path: z.string().trim().max(40), fingerprint: z.string().trim().max(32), ...signedField }), async (ctx, i) => signable(async () => {
   await withOrg(ctx, async (tx) => {
     need(await loadWho(tx, ctx), 'contingency.edit');
     await planIn(tx, ctx, i.id);
@@ -71,10 +72,10 @@ export const executeContingencyBranch = orgAction(null, z.object({ id: ref('cont
     if (!path) throw new Refused('Answer every question first.');
     if (!i.fingerprint) throw new Refused('Look at the preview first.');
     // The world is read inside the store, after the wedding lock: the wedding row (its threshold) is read fresh there.
-    await executeBranch(tx, ctx, { id: i.id, path, fingerprint: i.fingerprint }, async () => contingencyWorld(tx, ctx, await requireWedding(tx, ctx), await seen(tx, ctx)));
+    await executeBranch(tx, ctx, { id: i.id, path, fingerprint: i.fingerprint, signed: i.signed }, async () => contingencyWorld(tx, ctx, await requireWedding(tx, ctx), await seen(tx, ctx)));
   });
   redirect(base(ctx, `/${i.id}`));
-});
+}));
 
 export const tickContingencyItem = orgAction(null, z.object({ id: ref('contingencyItem'), done: checkbox }), async (ctx, i) => {
   const planId = await withOrg(ctx, async (tx) => {
