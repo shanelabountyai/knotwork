@@ -277,6 +277,10 @@ export async function seedCouple(opts: { today?: Day } = {}): Promise<string[]> 
   // reads "2 unthanked > 3 weeks"), and a framed print from Uncle Bram, thanked.
   await withOrg({ orgId }, async (tx) => {
     const skillet = await addLink(tx, a, { title: 'Cast-iron skillet', store: 'Example Kitchen Co.', url: 'https://www.example.com/skillet', priceCents: 4_500, quantityWanted: 2 });
+    // The gifts page lists links by "createdAt", then id (registry/store.ts, loadLinks). "createdAt" is stamped to the
+    // millisecond and the id is random, so two links made in the same millisecond come out in either order. The seed
+    // waits a few milliseconds so the skillet is always first (D-280; the review of PR #26).
+    await new Promise((done) => setTimeout(done, 5));
     await addLink(tx, b, { title: 'Linen napkins', store: 'Example Linens', url: 'https://shop.example.net/napkins', priceCents: null, quantityWanted: 1 });
     const household = async (name: string) => (await tx.household.findFirstOrThrow({ where: { orgId, name }, select: { id: true } })).id;
     const bought = await claim(tx, orgId, await household('The Ashbys'), skillet.id, 1);
