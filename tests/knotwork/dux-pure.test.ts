@@ -12,7 +12,7 @@ describe('DUX-5: a moment reads in the wedding\'s time zone', () => {
     expect(showTime(at, 'America/Chicago')).toBe('Fri, Dec 4, 2026, 6:45 PM CST');
     expect(showTime(at, 'UTC')).toBe('Sat, Dec 5, 2026, 12:45 AM UTC');
   });
-  it('names the zone, and its summer name in summer (D-289)', () => {
+  it('names the zone, and its summer name in summer (D-291)', () => {
     expect(showTime(new Date('2026-07-05T00:45:00Z'), 'America/Chicago')).toBe('Sat, Jul 4, 2026, 7:45 PM CDT');
   });
   it('is the same for both partners: it depends on the wedding, not on the machine', () => {

@@ -67,7 +67,7 @@ export function renderBrief(i: BriefInput): { body: string; inputsHash: string }
     else {
       const list = (o: Record<string, number>) => Object.keys(o).sort().map((k) => `${k.replaceAll('_', ' ')} ${o[k]}`).join(', ') || 'none';
       L.push(`- Confirmed so far: ${g.attending} attending (${counted(g.adults, 'adult', 'adults')}, ${counted(g.kids, 'child', 'children')}, ${counted(g.infants, 'infant', 'infants')})`);
-      L.push(`- Meals: ${g.catererMeals} (adult ${g.adults}, kids ${g.kids}, vendor ${g.vendorMeals})` /* meal kinds, label first (D-288) */, `- Adult meal choices: ${list(g.meals)}`, `- Dietary: ${list(g.dietary)}`, `- Access: ${list(g.accessibility)}`, '');
+      L.push(`- Meals: ${g.catererMeals} (adult ${g.adults}, kids ${g.kids}, vendor ${g.vendorMeals})` /* meal kinds, label first (D-290) */, `- Adult meal choices: ${list(g.meals)}`, `- Dietary: ${list(g.dietary)}`, `- Access: ${list(g.accessibility)}`, '');
     }
   }
   if (has('music')) {

@@ -33,7 +33,7 @@ export async function view<T>(ctx: OrgCtx, cap: Capability, fn: (tx: Tx, v: View
       // One at a time: these share the transaction's single connection.
       nav: {
         approvals: isPartner(ctx.role) ? await waitingFor(tx, ctx) : 0,
-        // No tab shows re-confirmations in life-admin mode, so the count is not read there (D-289).
+        // No tab shows re-confirmations in life-admin mode, so the count is not read there (D-291).
         flags: wedding.mode !== 'life' && allows(who, 'vendors.view') ? await tx.vendorFlag.count({ where: { ...inOrg(ctx), ackAt: null } }) : 0,
         past: today > date, // the same test as the schedule page's (ISO days compare as strings)
       },

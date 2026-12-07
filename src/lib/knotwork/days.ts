@@ -34,7 +34,7 @@ export const showDay = (d: Day) => new Intl.DateTimeFormat('en-US', { timeZone: 
 /**
  * A moment for people, in the wedding's time zone (PRD DUX-5, D-204): 'Fri, Dec 4, 2026, 6:45 PM CST'. Both partners read
  * the same clock for the same moment (an expiry, a decision), whatever zone their own device is in; the zone's short
- * name says which clock that is (D-289).
+ * name says which clock that is (D-291).
  */
 export const showTime = (at: Date, timeZone: string) =>
   new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(at).replace(/\u202f/g, ' ');

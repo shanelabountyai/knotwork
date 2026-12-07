@@ -11,7 +11,7 @@ import { allows, type Capability, type Who } from '@/lib/knotwork/access';
 /** The viewer may open a page needing `cap` (no viewer: nothing is hidden, as before D-162). */
 const opens = (who: Who | undefined, cap?: Capability) => !who || !cap || allows(who, cap);
 
-/** `countWords`: what the page's count is, for a top tab whose own name does not say (D-289). */
+/** `countWords`: what the page's count is, for a top tab whose own name does not say (D-291). */
 type Page = { path: string; text: string; cap?: Capability; count?: number; countWords?: string; exact?: boolean };
 type Section = { key: string; text: string; root?: Page; pages: Page[]; also?: string[] };
 

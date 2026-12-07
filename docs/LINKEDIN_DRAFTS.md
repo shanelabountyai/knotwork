@@ -4,7 +4,7 @@
 one recorded decision. Knotwork is a sample build on synthetic data, not deployed, with no users. The drafts say so and
 claim no results.
 
-Shane chose (2026-12-07, D-290) to cut the bracketed detail lines rather than add an anecdote. No anecdote from his past
+Shane chose (2026-12-07, D-292) to cut the bracketed detail lines rather than add an anecdote. No anecdote from his past
 work was invented.
 
 Rules these drafts follow:

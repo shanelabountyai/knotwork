@@ -23,7 +23,7 @@ export default async function MoveDate({ params, searchParams }: { params: Promi
   if (!data) return <NoWedding slug={ctx.slug} />;
   const { v, move, waiting } = data;
   // DUX-1 (D-200): no link offers a move once the day has passed; opened by its address, the page says so and offers
-  // none (D-289). Display only: the two-key rules are unchanged.
+  // none (D-291). Display only: the two-key rules are unchanged.
   if (v.today > v.date) {
     return (
       <main>

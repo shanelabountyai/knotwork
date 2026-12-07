@@ -33,13 +33,13 @@ describe('the status pill and the keys say it in words', () => {
     expect(keyWords('theirs')).toBe("your partner's key is turned; yours is the second.");
     expect(['none', 'yours', 'theirs', 'both', 'solo'].map((k) => keyWords(k as 'none', 'P', true))).toEqual(['no key turned', '1 of 2 keys', '1 of 2 keys', 'both keys', 'solo']);
     expect(KEYS_LEGEND.map((x) => x.state)).toEqual(['none', 'yours', 'both', 'solo']);
-    // The Solo row only while solo can still happen (D-289); the other three always.
+    // The Solo row only while solo can still happen (D-291); the other three always.
     const rows = (solo: boolean) => [...html(createElement(KeysLegend, { solo })).matchAll(/data-keys="(\w+)"/g)].map((m) => m[1]);
     expect([rows(true), rows(false)]).toEqual([['none', 'yours', 'both', 'solo'], ['none', 'yours', 'both']]);
     // Home and Approvals render the same legend component and no keys words of their own.
     for (const f of ['src/app/o/[org]/page.tsx', 'src/app/o/[org]/wedding/approvals/page.tsx']) {
       const src = readFileSync(f, 'utf8');
-      expect(src, f).toContain('<KeysLegend solo={v.partners.length < 2 && !v.wedding.pairedAt} />'); // the same test on both (D-289)
+      expect(src, f).toContain('<KeysLegend solo={v.partners.length < 2 && !v.wedding.pairedAt} />'); // the same test on both (D-291)
       expect(src, f).not.toMatch(/<Keys [^>]*[^/]>/); // never opened with children: Keys owns its words
     }
   });
@@ -111,7 +111,7 @@ describe('the wedding tabs offer no dead end', () => {
     expect(g.find((x) => x.key === 'money')!.count).toBe(3);
     expect(g.find((x) => x.key === 'approvals')!.count).toBeUndefined();
   });
-  it('the Money tab\'s badge says what it counts to a screen reader; Approvals\' name already does (D-289)', () => {
+  it('the Money tab\'s badge says what it counts to a screen reader; Approvals\' name already does (D-291)', () => {
     const g = weddingTabs('s', { who: partner, counts: { approvals: 2, flags: 3 } });
     expect([g.find((x) => x.key === 'money')!.countWords, g.find((x) => x.key === 'approvals')!.countWords]).toEqual(['to re-confirm', undefined]);
     expect(html(createElement(WeddingTabs, { groups: g }))).toMatch(/Money <span class="kw-count"><span class="sr-only">\(<\/span>3<span class="sr-only"> to re-confirm\)<\/span>/);

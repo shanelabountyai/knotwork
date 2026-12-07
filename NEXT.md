@@ -1,17 +1,16 @@
 # NEXT
 
 ## ▶ 2026-12-07: Shane's answers to the #12 review's open items (branch `decisions/review-answers-2026-12-07`; PR, not merged, not deployed)
-Live session with Shane. Decisions D-288 to D-290 (the highest number on `main` and every open branch was D-287).
-- **D-288:** "1 kids" reworded label first ("adult 4, kids 1, vendor 1"). This reverses D-261, after this session
+Live session with Shane. Decisions D-290 to D-292 (numbered after D-288 on `main` and D-289 on #31).
+- **D-290:** "1 kids" reworded label first ("adult 4, kids 1, vendor 1"). This reverses D-261, after this session
   asked again by mistake and Shane chose the change.
-- **D-289:** all six of the review's display nits built: the Money badge's words, the waves day in the wedding's
+- **D-291:** all six of the review's display nits built: the Money badge's words, the waves day in the wedding's
   zone, the zone named on times, no flag count in life-admin mode, Solo in the legend only before pairing, and the
   date page after the day.
-- **D-290:** D-214 asked again; Shane gave the same answer as D-262, and the request is drafted in
+- **D-292:** D-214 asked again; Shane gave the same answer as D-262, and the request is drafted in
   `docs/knotwork/upstream/harness-time-limit.md`. The LinkedIn bracketed lines are cut. Shane asked for screenshots
   of every demo stop first; they were sent in the chat (24 images, 17 stops), not committed.
 - **You:** send the upstream request; then click through `docs/DEMO.md` yourself.
-- **Step 5 (guards on) is still the next build item;** this branch does not touch it.
 ## ▶ 2026-12-07: #27's four review should-fixes, fixed (branch `fix/owner-freeze-lock-migration`; Shane asked in this session)
 Decisions D-285 to D-287 (#26's branch holds D-279 to D-284). Nothing merged; it still has a migration, so Shane merges.
 - **D-285:** the migration's one `DROP TRIGGER` is named as Shane's exception to D-196.

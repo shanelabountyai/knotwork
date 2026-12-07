@@ -45,7 +45,7 @@ export function Keys({ state, partner, short }: { state: KeyState; partner?: str
 }
 
 /** The keys explained: the same rows on the home page and on Approvals. The Solo row shows only while solo can still
- * happen: the workspace has one partner and has never had two (D-33). A paired couple never sees it (D-289). */
+ * happen: the workspace has one partner and has never had two (D-33). A paired couple never sees it (D-291). */
 export const KEYS_LEGEND: { state: KeyState; text: string }[] = [
   { state: 'none', text: 'No key turned: nothing proposed yet.' },
   { state: 'yours', text: 'One key turned: proposed. Nothing has changed yet.' },

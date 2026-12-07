@@ -55,7 +55,7 @@ const currentItem = (path: string | null, items: TabItem[]) => {
 };
 
 /** A badge. `words`: heard after the number by a screen reader, when the tab's own name does not say what is counted
- * ("Money (3 to re-confirm)", D-289); the badge on screen is the number alone. */
+ * ("Money (3 to re-confirm)", D-291); the badge on screen is the number alone. */
 const Count = ({ n, words }: { n?: number; words?: string }) => (n ? <> <span className="kw-count"><span className="sr-only">(</span>{n}<span className="sr-only">{words ? ` ${words}` : ''})</span></span></> : null);
 
 function Tab({ href, current, children }: { href: string; current: 'page' | 'true' | undefined; children: ReactNode }) {
