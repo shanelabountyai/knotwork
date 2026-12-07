@@ -31,7 +31,7 @@ export function NavLink({ href, exact, children }: { href: string; exact?: boole
 /** A page in a group. `exact`: only this path counts as this page. */
 export type TabItem = { href: string; text: string; count?: number; exact?: boolean };
 /** A top tab: its own page (`href`), the paths that belong to it (`match`), and its pages (the second row). */
-export type TabGroup = { key: string; text: string; href: string; count?: number; match: { href: string; exact?: boolean }[]; items: TabItem[] };
+export type TabGroup = { key: string; text: string; href: string; count?: number; countWords?: string; match: { href: string; exact?: boolean }[]; items: TabItem[] };
 
 /** How long a match is: the longest of a group's paths that the current path is on or under (0 = none). */
 const depth = (path: string | null, list: { href: string; exact?: boolean }[]) => Math.max(0, ...list.filter((m) => under(path, m.href, m.exact)).map((m) => m.href.length));
@@ -54,7 +54,9 @@ const currentItem = (path: string | null, items: TabItem[]) => {
   return best;
 };
 
-const Count = ({ n }: { n?: number }) => (n ? <> <span className="kw-count"><span className="sr-only">(</span>{n}<span className="sr-only">)</span></span></> : null);
+/** A badge. `words`: heard after the number by a screen reader, when the tab's own name does not say what is counted
+ * ("Money (3 to re-confirm)", D-289); the badge on screen is the number alone. */
+const Count = ({ n, words }: { n?: number; words?: string }) => (n ? <> <span className="kw-count"><span className="sr-only">(</span>{n}<span className="sr-only">{words ? ` ${words}` : ''})</span></span></> : null);
 
 function Tab({ href, current, children }: { href: string; current: 'page' | 'true' | undefined; children: ReactNode }) {
   const ref = useInView(current !== undefined);
@@ -75,7 +77,7 @@ export function WeddingTabs({ groups }: { groups: TabGroup[] }) {
   return (
     <nav aria-label="Wedding" className="kw-tabs">
       <ul aria-label="Sections">
-        {groups.map((g) => <li key={g.key}><Tab href={g.href} current={topCurrent(g)}>{g.text}<Count n={g.count} /></Tab></li>)}
+        {groups.map((g) => <li key={g.key}><Tab href={g.href} current={topCurrent(g)}>{g.text}<Count n={g.count} words={g.countWords} /></Tab></li>)}
       </ul>
       {rows && group && (
         <ul aria-label={`${group.text} pages`} className="kw-tabs-sub">

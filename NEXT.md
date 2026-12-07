@@ -1,5 +1,18 @@
 # NEXT
 
+## ▶ 2026-12-07: Shane's answers to the #12 review's open items (branch `decisions/review-answers-2026-12-07`; PR, not merged, not deployed)
+Live session with Shane. Decisions D-288 to D-290 (the highest number on `main` and every open branch was D-287).
+- **D-288:** "1 kids" reworded label first ("adult 4, kids 1, vendor 1"). This reverses D-261, after this session
+  asked again by mistake and Shane chose the change.
+- **D-289:** all six of the review's display nits built: the Money badge's words, the waves day in the wedding's
+  zone, the zone named on times, no flag count in life-admin mode, Solo in the legend only before pairing, and the
+  date page after the day.
+- **D-290:** D-214 asked again; Shane gave the same answer as D-262, and the request is drafted in
+  `docs/knotwork/upstream/harness-time-limit.md`. The LinkedIn bracketed lines are cut. Shane asked for screenshots
+  of every demo stop first; they were sent in the chat (24 images, 17 stops), not committed.
+- **You:** send the upstream request; then click through `docs/DEMO.md` yourself.
+- **Step 5 (guards on) is still the next build item;** this branch does not touch it.
+
 ## ▶ NEXT ITEM: per-person database logins, step 5, "guards on" (D-217, D-258)
 State on `main` (2026-12-05): the plan (#10) and steps 2, 3, 4 and 6 (#17 to #20) are merged; the spikes passed on Neon
 (D-256); the throwaway Neon project is deleted. **Step 5 is the next build:** the trigger `ConsentRequest_proven_actor`

@@ -44,17 +44,18 @@ export function Keys({ state, partner, short }: { state: KeyState; partner?: str
   );
 }
 
-/** The keys explained: the same four rows on the home page and on Approvals. */
+/** The keys explained: the same rows on the home page and on Approvals. The Solo row shows only while solo can still
+ * happen: the workspace has one partner and has never had two (D-33). A paired couple never sees it (D-289). */
 export const KEYS_LEGEND: { state: KeyState; text: string }[] = [
   { state: 'none', text: 'No key turned: nothing proposed yet.' },
   { state: 'yours', text: 'One key turned: proposed. Nothing has changed yet.' },
   { state: 'both', text: 'Both keys turned: approved and done in the same step.' },
   { state: 'solo', text: 'Solo: one key is enough until a second partner joins, and it is marked solo.' },
 ];
-export function KeysLegend() {
+export function KeysLegend({ solo }: { solo: boolean }) {
   return (
     <ul className="kw-plain kw-rows" aria-label="The keys">
-      {KEYS_LEGEND.map((x) => (
+      {KEYS_LEGEND.filter((x) => solo || x.state !== 'solo').map((x) => (
         <li key={x.state}>
           <span className="keys" data-keys={x.state}>
             <span className={x.state === 'solo' ? 'keys-rings solo' : 'keys-rings'} aria-hidden="true"><i className={RINGS[x.state] >= 1 ? 'on' : undefined} /><i className={RINGS[x.state] >= 2 ? 'on' : undefined} /></span>

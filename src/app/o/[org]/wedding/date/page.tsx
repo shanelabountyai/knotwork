@@ -17,11 +17,24 @@ export default async function MoveDate({ params, searchParams }: { params: Promi
   const ctx = await requireOrg((await params).org);
   const to = ((await searchParams).to ?? '').trim();
   const data = await view(ctx, 'consent.propose', async (tx, v) => ({
-    move: isRealDay(to) && to !== v.date ? await movePreview(tx, ctx, v, to) : null, // P1-1: private task titles masked
+    move: v.today <= v.date && isRealDay(to) && to !== v.date ? await movePreview(tx, ctx, v, to) : null, // P1-1: private task titles masked
     waiting: await tx.consentRequest.findFirst({ where: { ...inOrg(ctx), kind: 'change_date', status: 'pending', expiresAt: { gt: now() } }, select: { summary: true } }),
   }));
   if (!data) return <NoWedding slug={ctx.slug} />;
   const { v, move, waiting } = data;
+  // DUX-1 (D-200): no link offers a move once the day has passed; opened by its address, the page says so and offers
+  // none (D-289). Display only: the two-key rules are unchanged.
+  if (v.today > v.date) {
+    return (
+      <main>
+        <WeddingNav who={v.who} nav={v.nav} slug={ctx.slug} mode={v.wedding.mode} />
+        <h1>Move the date</h1>
+        <p className="kw-lede">The wedding day, <strong>{showDay(v.date)}</strong>, has passed, so there is no date to move.</p>
+        {waiting && <p role="status">Still waiting for your partner: {waiting.summary}.</p>}
+        <p><Link href={`/o/${ctx.slug}`}>Back to home</Link></p>
+      </main>
+    );
+  }
   return (
     <main>
       <WeddingNav who={v.who} nav={v.nav} slug={ctx.slug} mode={v.wedding.mode} />

@@ -9,8 +9,11 @@ import { counted, salutation } from '@/lib/knotwork/words';
 describe('DUX-5: a moment reads in the wedding\'s time zone', () => {
   const at = new Date('2026-12-05T00:45:00Z');
   it('is the app\'s date style with the time, in the zone given', () => {
-    expect(showTime(at, 'America/Chicago')).toBe('Fri, Dec 4, 2026, 6:45 PM');
-    expect(showTime(at, 'UTC')).toBe('Sat, Dec 5, 2026, 12:45 AM');
+    expect(showTime(at, 'America/Chicago')).toBe('Fri, Dec 4, 2026, 6:45 PM CST');
+    expect(showTime(at, 'UTC')).toBe('Sat, Dec 5, 2026, 12:45 AM UTC');
+  });
+  it('names the zone, and its summer name in summer (D-289)', () => {
+    expect(showTime(new Date('2026-07-05T00:45:00Z'), 'America/Chicago')).toBe('Sat, Jul 4, 2026, 7:45 PM CDT');
   });
   it('is the same for both partners: it depends on the wedding, not on the machine', () => {
     expect(showTime(at, 'Europe/Lisbon')).toBe(showTime(new Date(at.getTime()), 'Europe/Lisbon'));

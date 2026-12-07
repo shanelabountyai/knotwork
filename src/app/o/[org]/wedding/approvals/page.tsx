@@ -124,7 +124,7 @@ export default async function Approvals({ params, searchParams }: { params: Prom
         <div className="kw-col">
           <div className="card" aria-label="The keys" role="group">
             <h2>The keys</h2>
-            <KeysLegend />
+            <KeysLegend solo={v.partners.length < 2 && !v.wedding.pairedAt} />
             <p><small>Nobody can approve their own request: the second key is always the other partner&apos;s.</small></p>
           </div>
           <section aria-label="Approval rules">

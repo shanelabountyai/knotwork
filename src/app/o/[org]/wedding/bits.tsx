@@ -11,7 +11,8 @@ import { allows, type Capability, type Who } from '@/lib/knotwork/access';
 /** The viewer may open a page needing `cap` (no viewer: nothing is hidden, as before D-162). */
 const opens = (who: Who | undefined, cap?: Capability) => !who || !cap || allows(who, cap);
 
-type Page = { path: string; text: string; cap?: Capability; count?: number; exact?: boolean };
+/** `countWords`: what the page's count is, for a top tab whose own name does not say (D-289). */
+type Page = { path: string; text: string; cap?: Capability; count?: number; countWords?: string; exact?: boolean };
 type Section = { key: string; text: string; root?: Page; pages: Page[]; also?: string[] };
 
 /**
@@ -39,7 +40,7 @@ export function weddingTabs(slug: string, opts: { who?: Who; life?: boolean; pas
       // DUX-1 (D-200; post-merge review, D-210): once the day has passed "Move the date" is not offered as a tab either; the
       // date page keeps its place under Plan by its path.
       { key: 'plan', text: 'Plan', pages: [{ path: `${w}/schedule`, text: 'Schedule', cap: 'schedule.view' }, ...(opts.past ? [] : [{ path: `${w}/date`, text: 'Move the date', cap: 'consent.propose' as const }]), { path: `${w}/contingency`, text: 'Contingency plans', cap: 'contingency.view' }, { path: `${w}/name-change`, text: 'Name change', cap: 'namechange.own' }], also: [`${w}/archive`, `${w}/life`, ...(opts.past ? [`${w}/date`] : [])] },
-      { key: 'money', text: 'Money', pages: [{ path: `${w}/budget`, text: 'Budget', cap: 'budget.view' }, { path: `${w}/vendors`, text: 'Vendors', cap: 'vendors.view' }, { path: `${w}/funding`, text: 'Funding', cap: 'funding.view' }, { path: `${w}/flags`, text: 'Re-confirmations', cap: 'vendors.view', count: opts.counts?.flags }] },
+      { key: 'money', text: 'Money', pages: [{ path: `${w}/budget`, text: 'Budget', cap: 'budget.view' }, { path: `${w}/vendors`, text: 'Vendors', cap: 'vendors.view' }, { path: `${w}/funding`, text: 'Funding', cap: 'funding.view' }, { path: `${w}/flags`, text: 'Re-confirmations', cap: 'vendors.view', count: opts.counts?.flags, countWords: 'to re-confirm' }] },
       { key: 'guests', text: 'Guests', pages: [{ path: `${w}/guests`, text: 'Guest list', cap: 'guests.view' }, { path: `${w}/guests/seating`, text: 'Seating', cap: 'guests.view' }, { path: `${w}/gifts`, text: 'Gifts', cap: 'gifts.view' }, { path: `${w}/photos`, text: 'Photos', cap: 'photos.view' }] },
       approvals,
     ];
@@ -54,6 +55,8 @@ export function weddingTabs(slug: string, opts: { who?: Who; life?: boolean; pas
       // Its count is the sum of its pages' counts, so a badge on a second-row tab also shows on the top row (review).
       key: s.key, text: !s.root && pages.length === 1 ? pages[0]!.text : s.text, href: first.path,
       count: pages.reduce((n, p) => n + (p.count ?? 0), 0) || undefined,
+      // A top tab named for something else ("Money") says what its badge counts, when one page alone gives the number.
+      countWords: ((c) => (c.length === 1 && c[0]!.text !== (!s.root && pages.length === 1 ? pages[0]!.text : s.text) ? c[0]!.countWords : undefined))(pages.filter((p) => p.count)),
       match: [...(s.root ? [{ href: s.root.path, exact: true }] : []), ...pages.map((p) => ({ href: p.path })), ...(s.also ?? []).map((href) => ({ href }))],
       items,
     });
