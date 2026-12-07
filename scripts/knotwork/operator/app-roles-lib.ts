@@ -89,9 +89,11 @@ export async function appRoleProblems(c: pg.Client | { query: pg.Client['query']
  * still get round a guard if someone granted it later: it owns no type and not the database; it holds no CREATE on
  * the database or on schema public; no TRUNCATE, TRIGGER (which lets a non-owner add a trigger of its own, ahead of a
  * guard) or REFERENCES on any table of public; no right to set a server parameter (session_replication_role
- * switches every trigger off); and no write to the migration history, by table or by column.
+ * switches every trigger off), and no login default that sets it (ALTER ROLE or ALTER DATABASE ... SET, which needs
+ * no grant at all); no schema and no function that PUBLIC may not use (the partner-login schema and its signing
+ * function are exactly that); and no write to the migration history, by table or by column.
  * Returns one sentence per breach; empty means fit to run as.
- * Used by the script above and by tests/knotwork/runtime-roles.test.ts on CI's enforce leg.
+ * Used by the script above and by tests/knotwork/runtime-roles.test.ts on CI's shipped leg.
  */
 export async function runtimeRoleProblems(c: pg.Client | { query: pg.Client['query'] }, roles: string[]): Promise<string[]> {
   const problems: string[] = [];
@@ -125,9 +127,18 @@ export async function runtimeRoleProblems(c: pg.Client | { query: pg.Client['que
          UNION ALL SELECT 'holds ' || p.priv || ' on the table ' || c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace CROSS JOIN (VALUES ('TRUNCATE'), ('TRIGGER'), ('REFERENCES')) p(priv)
            WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND has_table_privilege($1, c.oid, p.priv)
          UNION ALL SELECT 'may set the server parameter ' || a.parname FROM pg_parameter_acl a WHERE has_parameter_privilege($1, a.parname, 'SET') OR has_parameter_privilege($1, a.parname, 'ALTER SYSTEM')
+         UNION ALL SELECT 'has ' || cfg || ' as a login default (ALTER ROLE or ALTER DATABASE ... SET): its triggers would be off from the first statement'
+           FROM pg_db_role_setting s LEFT JOIN pg_roles o ON o.oid = s.setrole CROSS JOIN LATERAL unnest(s.setconfig) cfg
+           WHERE (s.setrole = 0 OR o.rolname = $1) AND (s.setdatabase = 0 OR s.setdatabase = (SELECT d.oid FROM pg_database d WHERE d.datname = current_database()))
+             AND cfg LIKE 'session\\_replication\\_role=%' AND cfg <> 'session_replication_role=origin'
+         UNION ALL SELECT 'may use the schema ' || n.nspname || ', which PUBLIC may not' FROM pg_namespace n
+           WHERE n.nspname NOT LIKE 'pg\\_%' AND n.nspname NOT IN ('public', 'information_schema')
+             AND (has_schema_privilege($1, n.oid, 'USAGE') OR has_schema_privilege($1, n.oid, 'CREATE')) AND NOT has_schema_privilege('public', n.oid, 'USAGE')
+         UNION ALL SELECT 'may run the function ' || p.proname || ', which PUBLIC may not' FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+           WHERE n.nspname NOT LIKE 'pg\\_%' AND n.nspname <> 'information_schema' AND has_function_privilege($1, p.oid, 'EXECUTE') AND NOT has_function_privilege('public', p.oid, 'EXECUTE')
          UNION ALL SELECT 'may write the migration history (' || p.priv || ')' FROM (VALUES ('INSERT'), ('UPDATE'), ('DELETE')) p(priv)
            WHERE to_regclass('public._prisma_migrations') IS NOT NULL AND (has_table_privilege($1, 'public._prisma_migrations', p.priv) OR (p.priv <> 'DELETE' AND has_any_column_privilege($1, 'public._prisma_migrations', p.priv)))
-         ORDER BY 1 LIMIT 8`,
+         ORDER BY 1 LIMIT 12`,
         [role],
       )
     ).rows;
