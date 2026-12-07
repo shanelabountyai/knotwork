@@ -44,6 +44,21 @@ Unattended scheduled run (Shane's stored task; no questions asked). Four fresh r
   sensitive to jsonb number scale (an input to step 5).
 - **Gate:** in the fix PR's body, per command.
 - **You:** (1) merge the fix PR into #19, then #19 (a migration: yours). (2) When #20 follows, add the one line.
+
+## ▶ 2026-12-04 (latest): second pre-merge review of PR #20, verdict FAIL, 2 must-fix fixed (branch `review-fix/pr-20`, draft PR into `per-person-db/step-6-owner-url-out`, not merged)
+Unattended scheduled run (Shane's stored task; no questions asked). Four fresh review agents, one per PR, each given only the diff, the PR text, the plan (PR #10) and Shane's standing decisions. Nothing was pushed to a reviewed branch, nothing merged, no Neon, Vercel or hosting call. Knotwork is not deployed and holds synthetic data only. Decisions D-270 to D-272.
+
+- **Must-fix 1 (D-270), fixed here:** a scan in `runtime-roles.test.ts` matched comments, so with step 4 (#19) also
+  on `main` it failed on every CI leg (#19's `operator-key.ts` names an operator script in a comment). It now reads
+  stripped code. **Must-fix 2 (D-266), fixed on `review-fix/pr-18`:** #18's test needed the owner on the `shipped` leg.
+  Each PR was green alone; the failures appear only after the merges.
+- **Also fixed (D-271, D-272):** the "fit to run as" check now refuses a login whose default switches triggers off,
+  or that holds a schema or function `PUBLIC` may not use (three tests, each failing against the old check); the
+  INV-19 step on the `shipped` leg fails unless exactly one test ran and passed.
+- **Open, yours (D-272, D-269):** whether leaving one template test out of the `shipped` leg is acceptable (this
+  run's reading: yes, the other two legs are unchanged); the `KNOTWORK_PROVISIONER_URL` line once #19 is merged.
+- **Gate:** in the fix PR's body, per command. `ci (shipped)` cannot run here; CI on the fix PR is the gate for it.
+- **You:** (1) merge the fix PR into #20, then #20 last. (2) Add `ci (shipped)` to required checks if you use them.
   **Merge order (yours; every one touches the database change):** #17 → #18 → #19 → #20, each after its own `review-fix/pr-<n>` PR is merged into it. Git conflicts across the four are in `NEXT.md` and `docs/knotwork/decisions.md` only (checked by merging all four onto `main` at `5344cad` in a scratch tree): keep both sides.
 
 ## ▶ 2026-12-04 (latest): the spikes ran on Neon (Shane, by hand); step 5 can be built
