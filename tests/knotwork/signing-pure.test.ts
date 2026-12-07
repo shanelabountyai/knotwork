@@ -185,6 +185,10 @@ describe('signing from the page', () => {
     expect(JSON.stringify(neon)).not.toContain('secret'); // the app's own credentials never reach the page
     expect(signRoute('postgresql://u:p@db.example.com/k', {}, 'w')).toBeNull();
     expect(signRoute('postgresql://u:p@neon.tech.example.com/k', {}, 'w')).toBeNull();
+    // A Neon host the content security policy does not allow is no route at all (D-281): the page says signing is
+    // not available, instead of trying, being blocked by the browser, and saying the database refused.
+    expect(signRoute('postgresql://u:p@ep-a-b-123.eastus2.azure.neon.tech/k', { VERCEL: '1' }, 'w')).toBeNull();
+    expect(signRoute('postgresql://u:p@console.neon.tech/k', { VERCEL: '1' }, 'w')).toBeNull();
     expect(signRoute(undefined, {}, 'w')).toBeNull();
   });
   it('reads a wrong password by its message, not a SQLSTATE (Neon sends none, D-257)', () => {

@@ -108,8 +108,12 @@ describe('seed:couple', () => {
 
   it('P1-8 and P1-3: two store items, one skillet bought by the Ashbys, and a thank-you ledger reading "2 unthanked > 3 weeks"', async () => {
     const links = await withOrg({ orgId }, (tx) => loadLinks(tx, { orgId }));
-    // Both links are added in one transaction, so createdAt ties and the store's id tie-break is random: compare by title.
-    expect([...links].sort((x, y) => x.title.localeCompare(y.title)).map((l) => [l.title, l.link?.host, l.claimed, l.quantityWanted, l.claimants])).toEqual([['Cast-iron skillet', 'www.example.com', 1, 2, ['The Ashbys']], ['Linen napkins', 'shop.example.net', 0, 1, []]]);
+    // In the order the couple added them (the store's order: "createdAt", then id). The seed makes that order a fact
+    // by adding the second link a few milliseconds after the first (D-280): PR #26 had sorted this by title instead,
+    // which stopped testing the order at all.
+    expect(links.map((l) => [l.title, l.link?.host, l.claimed, l.quantityWanted, l.claimants])).toEqual([['Cast-iron skillet', 'www.example.com', 1, 2, ['The Ashbys']], ['Linen napkins', 'shop.example.net', 0, 1, []]]);
+    const stamps = await withOrg({ orgId }, (tx) => tx.registryLink.findMany({ where: { orgId }, orderBy: { title: 'asc' }, select: { createdAt: true } }));
+    expect(stamps[0]!.createdAt.getTime()).toBeLessThan(stamps[1]!.createdAt.getTime()); // never a tie, so never the random id
     const book = ledger(await withOrg({ orgId }, (tx) => loadObligations(tx, { orgId })), today());
     expect(book.headline).toBe('2 unthanked > 3 weeks');
     expect(book.owed.map((o) => [o.source, o.giver, o.ageDays])).toEqual([
