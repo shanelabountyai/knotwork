@@ -128,6 +128,10 @@ test('DUX answers: a past wedding is calm, settings sit behind one link, counts 
   await sage.goto('/o/sage-wren/wedding/schedule');
   await expect(sage.getByRole('navigation', { name: 'Wedding' }).getByRole('link', { name: 'Schedule' })).toBeVisible();
   await expect(sage.getByRole('link', { name: 'Move the date' })).toHaveCount(0);
+  // Opened by its address, the date page says the day has passed and offers no move (D-291).
+  await sage.goto('/o/sage-wren/wedding/date?to=2027-01-01');
+  await expect(sage.getByRole('main')).toContainText('has passed, so there is no date to move');
+  await expect(sage.getByRole('button', { name: /Preview|Propose/ })).toHaveCount(0);
   await sage.goto('/o/sage-wren/wedding/dashboard');
   await expect(sage.getByRole('region', { name: 'Tasks' })).toContainText('still open');
   await expect(sage.getByRole('region', { name: 'Tasks' })).not.toContainText('Overdue');
@@ -155,7 +159,7 @@ test('DUX answers: a past wedding is calm, settings sit behind one link, counts 
   await expect(rowan.getByRole('navigation', { name: 'Wedding' }).getByRole('link', { name: /^Approvals \( ?1 ?\)$/ })).toBeVisible();
   await rowan.goto(`${ORG}/wedding/approvals`);
   const request = rowan.getByRole('article', { name: /^Request: Move the wedding/ });
-  await expect(request).toContainText(/expires \w{3}, \w{3} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M/);
+  await expect(request).toContainText(/expires \w{3}, \w{3} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M C[SD]T/); // the zone named (D-291)
   await expect(request).not.toContainText('UTC');
   await juniper.goto(`${ORG}/wedding/approvals`);
   await juniper.getByRole('article', { name: /^Your request: Move the wedding/ }).getByRole('button', { name: /^Withdraw/ }).click();

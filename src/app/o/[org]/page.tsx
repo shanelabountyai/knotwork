@@ -125,7 +125,7 @@ export default async function OrgHome({ params }: { params: Promise<{ org: strin
             <div className="card">
               <h2>How the two keys work</h2>
               <p>{designatedSentence(usd(v.wedding.spendThresholdCents))}</p>
-              <KeysLegend />
+              <KeysLegend solo={v.partners.length < 2 && !v.wedding.pairedAt} />
               <p><Link href={`/o/${ctx.slug}/wedding/approvals`}>Open approvals</Link></p>
             </div>
           )}

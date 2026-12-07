@@ -4,7 +4,8 @@
 one recorded decision. Knotwork is a sample build on synthetic data, not deployed, with no users. The drafts say so and
 claim no results.
 
-Bracketed notes are for Shane to fill with a true detail or cut. No anecdote from his past work was invented.
+Shane chose (2026-12-07, D-292) to cut the bracketed detail lines rather than add an anecdote. No anecdote from his past
+work was invented.
 
 Rules these drafts follow:
 - no founder-journey framing;
@@ -21,7 +22,7 @@ Rules these drafts follow:
 > The first loophole in any approval process is the approval process itself.
 >
 > I governed a $100M+ marketing budget through a three-person governance model, so approval rules are familiar ground
-> for me. [Shane: add one true sentence here from that work, or cut this line.]
+> for me.
 >
 > So when I built a sample app to test two-person approval (a wedding planner, on made-up data, not live), I started
 > there.
@@ -47,7 +48,7 @@ Rules these drafts follow:
 > Two-person approval sounds great until you remember that one partner always signs up first.
 >
 > I led a remote, global team of 26 across four disciplines, so shared processes are familiar ground for
-> me. [Shane: add one true sentence here from that work, or cut this line.]
+> me.
 >
 > I ran into this in a sample build: a wedding planner on synthetic data, not live, where big decisions need both
 > partners.

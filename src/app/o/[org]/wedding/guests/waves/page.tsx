@@ -2,6 +2,7 @@ import { TableWrap } from '@/app/ui/kw';
 import { inOrg, requireOrg } from '@/core/authz/guards';
 import { ActionForm } from '@/core/ui/action-form';
 import { allows } from '@/lib/knotwork/access';
+import { showDay, todayIn } from '@/lib/knotwork/days';
 import { RELEASE_TEXT, seatsNeeded } from '@/lib/knotwork/guests/backfill';
 import { loadGuestState, previewRelease, releaseRules } from '@/lib/knotwork/guests/store';
 import { NoWedding, WeddingNav } from '../../bits';
@@ -77,7 +78,7 @@ export default async function Waves({ params }: { params: Promise<{ org: string 
       <TableWrap label="Waves">
       <table aria-label="Waves">
         <thead><tr><th scope="col">Wave</th><th scope="col">List</th><th scope="col">Households</th><th scope="col">Seats</th><th scope="col">Released</th></tr></thead>
-        <tbody>{waves.map((w) => <tr key={w.id}><th scope="row">{w.number}</th><td>{w.list}</td><td>{w.householdCount}</td><td>{w.seatCount}</td><td>{w.releasedAt.toISOString().slice(0, 10)}</td></tr>)}</tbody>
+        <tbody>{waves.map((w) => <tr key={w.id}><th scope="row">{w.number}</th><td>{w.list}</td><td>{w.householdCount}</td><td>{w.seatCount}</td><td>{showDay(todayIn(v.wedding.timeZone, w.releasedAt))}</td></tr>)}</tbody>
       </table>
       </TableWrap>
 
