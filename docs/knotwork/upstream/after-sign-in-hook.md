@@ -1,6 +1,6 @@
 # Request to saas-foundation: let a clone choose where sign-in lands
 
-**Status: drafted for Shane to send (D-201, PRD DUX-2). Not sent. Nothing in the template was changed.**
+**Status: drafted for Shane (D-201, PRD DUX-2). Filed 2026-12-07: https://github.com/shanelabountyai/saas-foundation/issues/31. Nothing in the template was changed.**
 
 ## Title
 

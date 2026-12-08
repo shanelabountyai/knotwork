@@ -1,6 +1,6 @@
 # Request to saas-foundation: let a clone set the action harness's time limit
 
-**Status: drafted for Shane to send (D-262, confirmed again in D-292). Not sent. Nothing in the template was changed.**
+**Status: drafted for Shane (D-262, confirmed again in D-292). Filed 2026-12-07: https://github.com/shanelabountyai/saas-foundation/issues/32. Nothing in the template was changed.**
 
 ## Title
 
