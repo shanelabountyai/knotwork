@@ -1,5 +1,14 @@
 # NEXT
 
+## ▶ 2026-12-11 (latest): five-lens must-fixes (branch `fix/five-lens-2026-12-11`, draft PR "Five-lens fixes 2026-12-11"; not merged, not deployed)
+Unattended run, no questions asked. Findings from PR #35 (`docs/reviews/FIVE-LENS-2026-12-07.md`, on that branch). Decisions D-294 to D-297.
+- **Must-fix 1 (public repo records):** D-293 had removed `audit/`, `CLONES.md`, `docs/audits/`. This run removed what was left of the same kind: the template's tail of this file (other projects' findings, a token to revoke, a key to rotate) and `OLD_DO_NOT_USE_FOUNDATION_SPEC.drizzle-draft.md` (D-294). The template's own spec and history files stay; Shane's call. History is not rewritten.
+- **Must-fix 2 (signing copy):** Approvals and Signing now say the passkey is needed (D-295); `signing-db`, `design` and `e2e/signing` assert it.
+- **Must-fix 3 (signed vendor could not be edited):** fixed in `updateVendor`'s schema (D-296); new test in `vendors-budget` fails without it.
+- **Should-fix built:** item 30 only (two unused imports; lint clean). The rest wait on the review's PRDs A to G (D-297).
+- **Gate here (cloud sandbox, Postgres 16.15, stand-in migrations, stub-engine `prisma generate`, D-04/D-168):** `npm ci` fails at `prisma generate` (`binaries.prisma.sh` 403); `npm ci --ignore-scripts` OK; lint 0 problems; typecheck clean; vitest 98 files, 1798 passed / 68 skipped (RLS off); build OK; Playwright 63 passed (fresh database); pytest 132 passed; fixtures:check all "same". Not run: `foundation:drift` (`fatal: bad revision 'v1.7.0'`; no template tag in this clone), `foundation:check-modules` (`spawnSync rsync ENOENT`). CI is the gate for those and for the enforce and shipped legs.
+- **You:** read the PR; decide whether the template's remaining spec and history files leave `main` too (D-294); then the review's decisions list (PRDs A to G, past-date rule, sharp 0.35.6, licence).
+
 ## ▶ 2026-12-07 (latest): both upstream asks filed (Shane chose it in this session)
 saas-foundation #31 (after-sign-in hook, D-201) and #32 (harness time limit, D-262). Older "send the upstream request" lines below are done.
 **Next, all by hand:** the N2 second half on a Neon branch with `app_sys` (commands in #20); the P1 device rows before a real couple enrols (D-259); click through `docs/DEMO.md`.
