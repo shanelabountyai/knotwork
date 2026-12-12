@@ -52,7 +52,7 @@ export default async function Approvals({ params, searchParams }: { params: Prom
       <WeddingNav who={v.who} nav={v.nav} slug={ctx.slug} life={v.wedding.mode === 'life'} />
       <h1>Approvals</h1>
       <p className="kw-lede">{designatedSentence(usd(w.spendThresholdCents))} Nothing happens until the second key turns; approving does it in the same step.</p>
-      {isPartner(ctx.role) && <p><Link href={`/o/${ctx.slug}/wedding/signing`}>Signing: set up this device</Link> (not needed yet).</p>}
+      {isPartner(ctx.role) && <p><Link href={`/o/${ctx.slug}/wedding/signing`}>Signing: set up this device</Link>. Asking for or approving any of these needs your signing passkey.</p>}
       {v.partners.length < 2 && (
         <p role="status">
           {w.pairedAt

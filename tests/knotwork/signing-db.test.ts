@@ -161,7 +161,9 @@ describe('the page', () => {
     const before = await render(Signing as never, { org: c.slug });
     expect(before).toContain('Not enrolled. This account cannot sign yet.');
     expect(before).toContain('Create a signing passkey');
-    expect(before).toContain('Nothing asks for it yet');
+    // Five-lens must-fix 2 (D-295): signing is required since step 5 (D-265); the page must not say otherwise.
+    expect(before).toContain('You need it to ask for or approve');
+    expect(before).not.toContain('Nothing asks for it yet');
     const d = await device();
     await signingDevice(c.slug, await enrolInput(d, c.a));
     expect(await render(Signing as never, { org: c.slug })).toContain('Asked to be enrolled. Waiting for the operator');

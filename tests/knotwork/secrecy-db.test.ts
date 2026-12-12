@@ -21,7 +21,7 @@ import { previewDateMove } from '@/lib/knotwork/schedule/store';
 import { NavSignal } from '../helpers/next';
 import { addMember, actAs, makeOrg } from '../helpers/org';
 import { as, db, goToDay, log, makeWedding, ok, outcome, refused, type Couple } from './db';
-import { proposed, signRow } from './signing-logins';
+import { proposed } from './signing-logins';
 import { FORBIDDEN, get, NOT_FOUND, PAGES, render } from './render';
 import { fixture, multipart } from './uploads';
 
