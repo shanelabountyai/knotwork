@@ -92,7 +92,7 @@ jobs:
       - name: INV-19 on the shipped leg — UPDATE and DELETE are refused
         if: matrix.rls == 'shipped'
         # The filter is a test's title in a template-owned file. If the template retitles it, vitest matches nothing and
-        # still exits 0, so the step counts: exactly one test of that file must have run and passed here (D-272).
+        # still exits 0, so the step counts: exactly one test of that file must have run and passed here (D-302).
         run: |
           npx vitest run tests/invariants/inv-19-audit-append-only.test.ts -t "rejects UPDATE and DELETE" --reporter=default --reporter=json --outputFile.json=inv19-shipped.json
           node -e "const r = require('./inv19-shipped.json'); if (r.numPassedTests !== 1 || r.numFailedTests !== 0) { console.error('INV-19 on the shipped leg: expected exactly 1 test to pass, got ' + r.numPassedTests + ' passed, ' + r.numFailedTests + ' failed'); process.exit(1); }"
