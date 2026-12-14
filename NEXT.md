@@ -5,7 +5,7 @@ Shane, in chat, 2026-12-12: "Go with recos" (the five recommendations of 2026-12
 - **Renumbered (D-303):** `decisions.md` held two rows each for D-268 to D-272. The five review rows of 2026-12-04 (from #23 and #24) are now **D-298 to D-302**; step 5's rows (#26) keep D-268 to D-272, because the code cites those. Four comments and two older sections below follow. No number is used twice now.
 - **Answered (D-304):** leaving `inv-19`'s TRUNCATE test out of CI's `shipped` leg is accepted (was D-272 of the review, now D-302).
 - **Already done before this run:** #27 merged and #22 closed (D-288); the pairing latch under RLS closed (#31, D-289); #26 had its independent pre-merge review (D-279 to D-284).
-- **You:** merge the PR. If #37 merges first, its D-294 to D-297 do not clash (this PR starts at D-298 for that reason).
+- **You:** merge the PR. #37 has merged since (D-294 to D-297); this PR starts at D-298, so nothing clashes.
 
 ## ▶ 2026-12-11 (latest): five-lens must-fixes (branch `fix/five-lens-2026-12-11`, draft PR "Five-lens fixes 2026-12-11"; not merged, not deployed)
 Unattended run, no questions asked. Findings from PR #35 (`docs/reviews/FIVE-LENS-2026-12-07.md`, on that branch). Decisions D-294 to D-297.
