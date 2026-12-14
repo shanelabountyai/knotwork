@@ -334,7 +334,9 @@ export const updateVendor = orgAction(
   z.object({
     id: ref('vendor'), name: text('Name'), category: z.enum(VENDOR_CATEGORIES), contactName: note(120), email: note(200), phone: note(40), notes: note(),
     deliverables: note(4000), arrive: clock('Arrival'), depart: clock('Departure'), countEstimate: optionalNumber('Count estimate', 100_000),
-    countDueDaysBefore: optionalNumber('Count deadline', 3650), onSite: checkbox, contractTotal: optionalMoney('Contract total'),
+    countDueDaysBefore: optionalNumber('Count deadline', 3650), onSite: checkbox,
+    // Absent (the page hides the field once the contract is signed) means "not sent", so the total is left alone; empty clears it (D-296).
+    contractTotal: optionalMoney('Contract total').optional(),
   }),
   async (ctx, { id, arrive, depart, contractTotal, ...rest }) => {
     await withOrg(ctx, async (tx) => {

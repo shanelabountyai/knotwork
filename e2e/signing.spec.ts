@@ -84,7 +84,7 @@ test('a partner enrols with a passkey, the operator approves by fingerprint, the
   await page.getByRole('link', { name: 'Signing: set up this device' }).click();
   await expect(page.getByRole('heading', { name: 'Signing', level: 1 })).toBeVisible();
   await expect(page.getByRole('status', { name: 'Enrolment' })).toHaveText('Not enrolled. This account cannot sign yet.');
-  await expect(page.getByRole('note')).toContainText('Nothing asks for it yet');
+  await expect(page.getByRole('note')).toContainText('You need it to ask for or approve');
 
   await page.getByLabel('A name for this device (optional)').fill('Laptop');
   await page.getByRole('button', { name: 'Create a signing passkey' }).click();

@@ -42,7 +42,7 @@ export default async function Signing({ params }: { params: Promise<{ org: strin
         Each partner gets a key that only their own device can unlock, so that an approval can be traced to the person who gave it. It is kept by a passkey on your
         device; this site never sees it.
       </p>
-      <p role="note">Nothing asks for it yet: approvals work as they always have. You can enrol now so it is ready.</p>
+      <p role="note">You need it to ask for or approve a booking, a contract, a large spend or any other designated action: each one is signed. Until the operator has approved your passkey, those requests are refused and nothing is done. Demo accounts sign without one.</p>
       <p role="status" aria-label="Enrolment">{STATE[state]}</p>
       <SigningPanel
         slug={ctx.slug}

@@ -1,7 +1,7 @@
 # SaaS Foundation — Spec
 
 Status: **APPROVED v2** · 2026-09-23 · implementation plan: `IMPLEMENTATION_PLAN.md`.
-Previous draft (Drizzle + Auth.js), **old — do not use**: `OLD_DO_NOT_USE_FOUNDATION_SPEC.drizzle-draft.md`.
+Previous draft (Drizzle + Auth.js), **old — do not use**: removed from Knotwork's `main` on 2026-12-11 (D-294); it is in git history and in the template.
 
 A reusable starter template, cloned for each new project, on **Next.js 16 + Prisma 7 (`@prisma/adapter-pg`) +
 Neon**, with **magic-link + TOTP auth and no passwords**. It is distilled from the existing builds. Evidence paths

@@ -43,6 +43,11 @@ describe('the status pill and the keys say it in words', () => {
       expect(src, f).not.toMatch(/<Keys [^>]*[^/]>/); // never opened with children: Keys owns its words
     }
   });
+  it('Approvals says the signing passkey is needed, never that it is not (five-lens must-fix 2, D-295)', () => {
+    const src = readFileSync('src/app/o/[org]/wedding/approvals/page.tsx', 'utf8');
+    expect(src).toContain('needs your signing passkey');
+    expect(src).not.toContain('not needed yet');
+  });
   it('a wide table sits in a named region a keyboard can reach, named apart from the table', () => {
     const out = html(TableWrap({ label: 'Schedule', children: createElement('table', { 'aria-label': 'Schedule' }) }));
     expect(out).toContain('role="region" aria-label="Table: Schedule" tabindex="0"');

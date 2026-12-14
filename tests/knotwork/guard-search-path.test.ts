@@ -4,7 +4,7 @@ import { addCategory } from '@/app/o/[org]/wedding/actions';
 import { now } from '@/core/clock';
 import { addDays, dayOfDb, todayIn } from '@/lib/knotwork/days';
 import { as, db, makeWedding, ok, ownerSql, type Couple } from './db';
-import { proposed, signRow } from './signing-logins';
+import { proposed } from './signing-logins';
 
 // D-209: a temporary table must not answer a guard's question. No Knotwork guard function set `search_path`, and each
 // names its tables unqualified ("ConsentRequest", "Membership", "Wedding", "Org"). Postgres looks in the session's

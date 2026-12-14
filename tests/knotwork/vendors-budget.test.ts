@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  acknowledgeFlag, addCategory, addExpense, addTask, addVendor, addVendorPayment, approveRequest, payVendorPayment, proposeBooking, proposeSettings, regenerateBrief,
+  acknowledgeFlag, addCategory, addExpense, addTask, addVendor, addVendorPayment, approveRequest, payVendorPayment, proposeBooking, proposeContract, proposeSettings, regenerateBrief,
   removeTask, setTaskStatus, takeBudgetSnapshot, updateCategory, updateTask, updateVendor,
 } from '@/app/o/[org]/wedding/actions';
 import { now } from '@/core/clock';
@@ -62,6 +62,25 @@ describe('vendor re-confirmation flags, through the actions', () => {
     expect((raised[0]!.detail as { changes: { field: string }[] }).changes.map((x) => x.field)).toEqual(fx.flag);
   });
 
+  it('a vendor with a signed contract can still be edited from the page, but its total cannot (five-lens must-fix 3, D-296)', async () => {
+    await as(c.a);
+    await ok(proposeContract(c.slug, { id: vendorId, total: '8,400' }));
+    await as(c.b);
+    await ok(approveRequest(c.slug, { id: (await db.consentRequest.findFirstOrThrow({ where: { orgId: c.orgId, kind: 'sign_contract', status: 'pending' } })).id }));
+    await as(c.a);
+    const signed = await db.vendor.findUniqueOrThrow({ where: { id: vendorId } });
+    expect(signed.contractSignedOn).not.toBeNull();
+    // What the page posts for a signed vendor: no contractTotal field at all.
+    const pageForm: Record<string, unknown> = vendorForm({ phone: '918-555-0199' });
+    delete pageForm.contractTotal;
+    await ok(updateVendor(c.slug, pageForm));
+    const after = await db.vendor.findUniqueOrThrow({ where: { id: vendorId } });
+    expect([after.phone, after.contractTotalCents]).toEqual(['918-555-0199', 840000]);
+    // Sending a different total, or clearing it, is still refused.
+    await refused(updateVendor(c.slug, vendorForm({ contractTotal: '9000.00' })), /contract is signed/);
+    await refused(updateVendor(c.slug, vendorForm({ contractTotal: '' })), /contract is signed/);
+    expect((await db.vendor.findUniqueOrThrow({ where: { id: vendorId } })).contractTotalCents).toBe(840000);
+  });
   it('a contact-only edit of a booked vendor raises nothing', async () => {
     await book();
     await ok(updateVendor(c.slug, vendorForm({ phone: '918-555-0142', notes: 'Prefers email', email: 'sam@fennelfig.example' })));
