@@ -159,7 +159,7 @@ describe('the operator\'s script that makes the two logins', () => {
     ['TRIGGER on a guarded table, which lets it add a trigger ahead of the guard', (r: string) => `GRANT TRIGGER ON "AuditEvent" TO "${r}"`, (r: string) => `REVOKE TRIGGER ON "AuditEvent" FROM "${r}"`, /holds TRIGGER on the table AuditEvent/],
     ['TRUNCATE', (r: string) => `GRANT TRUNCATE ON "ConsentRequest" TO "${r}"`, (r: string) => `REVOKE TRUNCATE ON "ConsentRequest" FROM "${r}"`, /holds TRUNCATE on the table ConsentRequest/],
     ['CREATE on schema public', (r: string) => `GRANT CREATE ON SCHEMA public TO "${r}"`, (r: string) => `REVOKE CREATE ON SCHEMA public FROM "${r}"`, /may create objects in schema public/],
-    // Found by the pre-merge review (D-271): three more, each passed as fit before.
+    // Found by the pre-merge review (D-301): three more, each passed as fit before.
     ['session_replication_role = replica as its login default, which switches every trigger off with no SET at all', (r: string) => `ALTER ROLE "${r}" SET session_replication_role = 'replica'`, (r: string) => `ALTER ROLE "${r}" RESET session_replication_role`, /has session_replication_role=replica as a login default/],
     ['a schema of its own beside public (step 4\'s knotwork_private is one such)', (r: string) => `CREATE SCHEMA kw_runtime_private; GRANT USAGE ON SCHEMA kw_runtime_private TO "${r}"`, () => 'DROP SCHEMA kw_runtime_private', /may use the schema kw_runtime_private, which PUBLIC may not/],
     ['EXECUTE on a function PUBLIC may not run (step 4\'s knotwork_sign is one such)', (r: string) => `CREATE FUNCTION public.kw_runtime_fn() RETURNS integer LANGUAGE sql SET search_path = pg_catalog, public, pg_temp AS 'SELECT 1'; REVOKE EXECUTE ON FUNCTION public.kw_runtime_fn() FROM PUBLIC; GRANT EXECUTE ON FUNCTION public.kw_runtime_fn() TO "${r}"`, () => 'DROP FUNCTION public.kw_runtime_fn()', /may run the function kw_runtime_fn, which PUBLIC may not/],
@@ -205,7 +205,7 @@ describe('nothing the app ships reads the owner\'s URL', () => {
   });
   it('the operator\'s credentials are read by the operator\'s scripts only, and nothing under src/ imports those scripts', () => {
     const src = files('src/**/*.{ts,tsx}');
-    // Code, not comments (the pre-merge review, D-270): a file under src/ may NAME an operator script in a sentence, as
+    // Code, not comments (the pre-merge review, D-300): a file under src/ may NAME an operator script in a sentence, as
     // step 4's signing/operator-key.ts does ("made by scripts/knotwork/operator/keygen.ts"); it may not import one or
     // read the operator's credentials. On the raw text this test went red on every CI leg once steps 4 and 6 were both merged.
     expect(src.filter((f) => /KNOTWORK_OWNER_URL|KNOTWORK_APP_(RW|SYS)_PASSWORD|scripts\/knotwork\/operator|app-roles/.test(strip(read(f))))).toEqual([]);

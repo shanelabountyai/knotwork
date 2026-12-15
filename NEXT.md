@@ -1,5 +1,12 @@
 # NEXT
 
+## ▶ 2026-12-12 (latest): the doubled decision rows renumbered; the `inv-19` question answered (branch `docs/renumber-doubled-rows`, draft PR, not merged, not deployed)
+Shane, in chat, 2026-12-12: "Go with recos" (the five recommendations of 2026-12-07). Decisions D-303, D-304. No code changed: ids and comments only.
+- **Renumbered (D-303):** `decisions.md` held two rows each for D-268 to D-272. The five review rows of 2026-12-04 (from #23 and #24) are now **D-298 to D-302**; step 5's rows (#26) keep D-268 to D-272, because the code cites those. Four comments and two older sections below follow. No number is used twice now.
+- **Answered (D-304):** leaving `inv-19`'s TRUNCATE test out of CI's `shipped` leg is accepted (was D-272 of the review, now D-302).
+- **Already done before this run:** #27 merged and #22 closed (D-288); the pairing latch under RLS closed (#31, D-289); #26 had its independent pre-merge review (D-279 to D-284).
+- **You:** merge the PR. #37 has merged since (D-294 to D-297); this PR starts at D-298, so nothing clashes.
+
 ## ▶ 2026-12-11 (latest): five-lens must-fixes (branch `fix/five-lens-2026-12-11`, draft PR "Five-lens fixes 2026-12-11"; not merged, not deployed)
 Unattended run, no questions asked. Findings from PR #35 (`docs/reviews/FIVE-LENS-2026-12-07.md`, on that branch). Decisions D-294 to D-297.
 - **Must-fix 1 (public repo records):** D-293 had removed `audit/`, `CLONES.md`, `docs/audits/`. This run removed what was left of the same kind: the template's tail of this file (other projects' findings, a token to revoke, a key to rotate) and `OLD_DO_NOT_USE_FOUNDATION_SPEC.drizzle-draft.md` (D-294). The template's own spec and history files stay; Shane's call. History is not rewritten.
@@ -173,14 +180,14 @@ Unattended scheduled run (Shane's stored task; no questions asked). Four fresh r
   once on a Postgres 17 branch (minutes). (3) Delete the throwaway Neon project (its password was pasted into a chat).
 
 ## ▶ 2026-12-04 (latest): second pre-merge review of PR #19, verdict PASS (branch `review-fix/pr-19`, draft PR into `per-person-db/step-4-schema-enrolment`, not merged)
-Unattended scheduled run (Shane's stored task; no questions asked). Four fresh review agents, one per PR, each given only the diff, the PR text, the plan (PR #10) and Shane's standing decisions. Nothing was pushed to a reviewed branch, nothing merged, no Neon, Vercel or hosting call. Knotwork is not deployed and holds synthetic data only. Decisions D-268, D-269.
+Unattended scheduled run (Shane's stored task; no questions asked). Four fresh review agents, one per PR, each given only the diff, the PR text, the plan (PR #10) and Shane's standing decisions. Nothing was pushed to a reviewed branch, nothing merged, no Neon, Vercel or hosting call. Knotwork is not deployed and holds synthetic data only. Decisions D-298, D-299.
 
 - **Verdict: PASS, 0 must-fix.** With every migration applied to a scratch Postgres 16, the reviewer could not get
   past `knotwork_sign`, the private schema, the grants or the relay guard as an app-shaped, partner-shaped or
   provisioner login, and found no third trust bug in the operator scripts.
-- **Fixed here (D-268):** one assertion in `partner-logins-db.test.ts` (a public demo password never reaches a login
+- **Fixed here (D-298):** one assertion in `partner-logins-db.test.ts` (a public demo password never reaches a login
   not marked demo) would stop running once #18's freeze is merged; an unconditional one is added. Nothing removed.
-- **Open, yours (D-269):** with #19 and #20 both merged, #20's `shipped` leg needs
+- **Open, yours (D-299):** with #19 and #20 both merged, #20's `shipped` leg needs
   `KNOTWORK_PROVISIONER_URL` (one line; D-248 (v)); the Signing page calls a deployment local from the database URL
   alone; tests leave `knotwork_provisioner` with a public password on a shared laptop server; the digest is
   sensitive to jsonb number scale (an input to step 5).
@@ -188,16 +195,16 @@ Unattended scheduled run (Shane's stored task; no questions asked). Four fresh r
 - **You:** (1) merge the fix PR into #19, then #19 (a migration: yours). (2) When #20 follows, add the one line.
 
 ## ▶ 2026-12-04 (latest): second pre-merge review of PR #20, verdict FAIL, 2 must-fix fixed (branch `review-fix/pr-20`, draft PR into `per-person-db/step-6-owner-url-out`, not merged)
-Unattended scheduled run (Shane's stored task; no questions asked). Four fresh review agents, one per PR, each given only the diff, the PR text, the plan (PR #10) and Shane's standing decisions. Nothing was pushed to a reviewed branch, nothing merged, no Neon, Vercel or hosting call. Knotwork is not deployed and holds synthetic data only. Decisions D-270 to D-272.
+Unattended scheduled run (Shane's stored task; no questions asked). Four fresh review agents, one per PR, each given only the diff, the PR text, the plan (PR #10) and Shane's standing decisions. Nothing was pushed to a reviewed branch, nothing merged, no Neon, Vercel or hosting call. Knotwork is not deployed and holds synthetic data only. Decisions D-300 to D-302.
 
-- **Must-fix 1 (D-270), fixed here:** a scan in `runtime-roles.test.ts` matched comments, so with step 4 (#19) also
+- **Must-fix 1 (D-300), fixed here:** a scan in `runtime-roles.test.ts` matched comments, so with step 4 (#19) also
   on `main` it failed on every CI leg (#19's `operator-key.ts` names an operator script in a comment). It now reads
   stripped code. **Must-fix 2 (D-266), fixed on `review-fix/pr-18`:** #18's test needed the owner on the `shipped` leg.
   Each PR was green alone; the failures appear only after the merges.
-- **Also fixed (D-271, D-272):** the "fit to run as" check now refuses a login whose default switches triggers off,
+- **Also fixed (D-301, D-302):** the "fit to run as" check now refuses a login whose default switches triggers off,
   or that holds a schema or function `PUBLIC` may not use (three tests, each failing against the old check); the
   INV-19 step on the `shipped` leg fails unless exactly one test ran and passed.
-- **Open, yours (D-272, D-269):** whether leaving one template test out of the `shipped` leg is acceptable (this
+- **Open, yours (D-302, D-299):** whether leaving one template test out of the `shipped` leg is acceptable (this
   run's reading: yes, the other two legs are unchanged); the `KNOTWORK_PROVISIONER_URL` line once #19 is merged.
 - **Gate:** in the fix PR's body, per command. `ci (shipped)` cannot run here; CI on the fix PR is the gate for it.
 - **You:** (1) merge the fix PR into #20, then #20 last. (2) Add `ci (shipped)` to required checks if you use them.
